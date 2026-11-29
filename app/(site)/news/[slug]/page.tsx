@@ -10,6 +10,7 @@ import { ArticleAd } from '@/components/site/ArticleAd'
 import { CommentSection } from '@/components/site/CommentSection'
 import { ViewTracker } from '@/components/admin/ViewTracker'
 import { getArticleBySlug, getPublishedArticles } from '@/lib/queries'
+import { RSS_ALTERNATE, articleSchema, articleUrl } from '@/lib/article-seo'
 import { createBuildClient } from '@/lib/supabase/build'
 import type { Location } from '@/types'
 
@@ -37,11 +38,15 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   return {
     title: article.title,
     description: article.excerpt,
+    alternates: { canonical: articleUrl(article), types: RSS_ALTERNATE },
     openGraph: {
+      url: articleUrl(article),
+      siteName: 'Amianan Ventures News',
       title: article.title,
       description: article.excerpt,
       type: 'article',
       publishedTime: article.published_at ?? undefined,
+      modifiedTime: article.updated_at,
       authors: [article.author],
       images: article.cover_image ? [{ url: article.cover_image }] : [],
     },
@@ -73,17 +78,7 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
 
   const date = article.published_at ? format(new Date(article.published_at), 'MMMM d, yyyy') : ''
 
-  const jsonLd = {
-    '@context': 'https://schema.org',
-    '@type': 'NewsArticle',
-    headline: article.title,
-    description: article.excerpt,
-    image: article.cover_image ?? undefined,
-    datePublished: article.published_at ?? undefined,
-    dateModified: article.updated_at,
-    author: { '@type': 'Person', name: article.author },
-    publisher: { '@type': 'Organization', name: 'Amianan Ventures', url: 'https://amiananventures.org' },
-  }
+  const jsonLd = articleSchema(article, 'NewsArticle')
 
   return (
     <>

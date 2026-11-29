@@ -7,12 +7,12 @@ const supabase = process.env.NEXT_PUBLIC_SUPABASE_URL ?? 'https://*.supabase.co'
 // allowed because Next.js and Google Analytics use them; rich text is sanitized separately.
 const csp = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com",
+  "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://cloud.umami.is",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
   "media-src 'self' https:",
-  `connect-src 'self' ${supabase} ${supabase.replace('https://', 'wss://')} https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com`,
+  `connect-src 'self' ${supabase} ${supabase.replace('https://', 'wss://')} https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://cloud.umami.is https://gateway.umami.is`,
   "frame-src https://www.youtube.com https://www.youtube-nocookie.com https://player.vimeo.com",
   "object-src 'none'",
   "base-uri 'self'",

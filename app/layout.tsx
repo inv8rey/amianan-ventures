@@ -1,6 +1,5 @@
 import type { Metadata } from 'next'
 import { Geist, Geist_Mono, Source_Serif_4 } from 'next/font/google'
-import { GoogleAnalytics } from '@next/third-parties/google'
 import { Toaster } from '@/components/ui/sonner'
 import './globals.css'
 import { SITE_URL } from '@/lib/site'
@@ -34,6 +33,9 @@ const editorial = Source_Serif_4({
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   applicationName: 'Amianan Ventures News',
+  alternates: {
+    types: { 'application/rss+xml': [{ url: '/feed.xml', title: 'Amianan Ventures News' }] },
+  },
   title: {
     default: 'Amianan Ventures News | Startup Stories & Opportunities',
     template: '%s | Amianan Ventures News',
@@ -72,9 +74,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         {children}
         <Toaster />
       </body>
-      {process.env.NEXT_PUBLIC_GA_ID && (
-        <GoogleAnalytics gaId={process.env.NEXT_PUBLIC_GA_ID} />
-      )}
     </html>
   )
 }
