@@ -1,5 +1,5 @@
 import { createClient } from '@/lib/supabase/server'
-import { fetchGa4Stats } from '@/lib/ga4'
+import { fetchUmamiStats, umamiConfigured } from '@/lib/umami'
 import {
   Globe, Users, FileText, Eye, Mail, TrendingUp,
   BarChart2, ArrowUpRight, Settings, Activity,
@@ -98,9 +98,9 @@ export default async function AnalyticsPage() {
   })
   const maxMonthly = Math.max(...monthlyData.map((d) => d.count), 1)
 
-  // ---- GA4 ------------------------------------------------------------------
-  const ga4 = await fetchGa4Stats()
-  const ga4Ready = !!process.env.GA4_PROPERTY_ID
+  // ---- Umami ------------------------------------------------------------------
+  const traffic = await fetchUmamiStats()
+  const trafficReady = umamiConfigured()
 
   // ---------------------------------------------------------------------------
   return (
@@ -110,7 +110,7 @@ export default async function AnalyticsPage() {
         <div>
           <h1 className="text-2xl font-bold">Analytics</h1>
           <p className="text-muted-foreground text-sm mt-1">
-            {ga4 ? 'GA4 + Supabase data · Last 30 days' : 'Supabase content data · GA4 not connected'}
+            {traffic ? 'Umami + Supabase data · Last 30 days' : 'Supabase content data · Umami not connected'}
           </p>
         </div>
         <span className="text-xs text-muted-foreground bg-muted/60 px-3 py-1.5 rounded-full">Refreshes every 5 min</span>
@@ -118,14 +118,14 @@ export default async function AnalyticsPage() {
 
       {/* ── TOP STAT CARDS ────────────────────────────────────────────── */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
-        {/* GA4 stats */}
+        {/* Visitor stats */}
         <div className="rounded-lg border border-border/40 bg-card p-4">
           <div className="flex items-center justify-between mb-2">
             <p className="text-xs text-muted-foreground font-medium">Pageviews (30d)</p>
             <Globe className="h-3.5 w-3.5 text-blue-400" />
           </div>
-          <p className="text-2xl font-bold">{ga4 ? fmt(ga4.totalPageviews) : '—'}</p>
-          {!ga4Ready && <p className="text-[10px] text-muted-foreground mt-1">GA4 not set up</p>}
+          <p className="text-2xl font-bold">{traffic ? fmt(traffic.totalPageviews) : '—'}</p>
+          {!trafficReady && <p className="text-[10px] text-muted-foreground mt-1">Umami not set up</p>}
         </div>
 
         <div className="rounded-lg border border-border/40 bg-card p-4">
@@ -133,8 +133,8 @@ export default async function AnalyticsPage() {
             <p className="text-xs text-muted-foreground font-medium">Sessions (30d)</p>
             <Users className="h-3.5 w-3.5 text-purple-400" />
           </div>
-          <p className="text-2xl font-bold">{ga4 ? fmt(ga4.totalSessions) : '—'}</p>
-          {!ga4Ready && <p className="text-[10px] text-muted-foreground mt-1">GA4 not set up</p>}
+          <p className="text-2xl font-bold">{traffic ? fmt(traffic.totalSessions) : '—'}</p>
+          {!trafficReady && <p className="text-[10px] text-muted-foreground mt-1">Umami not set up</p>}
         </div>
 
         {/* Supabase stats */}
@@ -176,9 +176,9 @@ export default async function AnalyticsPage() {
             <h2 className="text-sm font-semibold">Traffic Sources</h2>
             <span className="text-[10px] text-muted-foreground ml-auto">last 30 days</span>
           </div>
-          {ga4 && ga4.sources.length > 0 ? (
+          {traffic && traffic.sources.length > 0 ? (
             <div className="space-y-3">
-              {ga4.sources.map((src) => (
+              {traffic.sources.map((src) => (
                 <div key={src.source} className="space-y-1">
                   <div className="flex items-center justify-between text-xs">
                     <span className="font-medium">{src.source}</span>
@@ -193,8 +193,8 @@ export default async function AnalyticsPage() {
           ) : (
             <div className="flex flex-col items-center justify-center h-32 text-center">
               <Globe className="h-6 w-6 text-muted-foreground/40 mb-2" />
-              <p className="text-sm text-muted-foreground">GA4 not connected</p>
-              <p className="text-xs text-muted-foreground mt-1">Set up GA4 API to see traffic sources</p>
+              <p className="text-sm text-muted-foreground">Umami not connected</p>
+              <p className="text-xs text-muted-foreground mt-1">Connect Umami to see traffic sources</p>
             </div>
           )}
         </div>
@@ -265,7 +265,7 @@ export default async function AnalyticsPage() {
         </div>
       </div>
 
-      {/* ── ROW 3: Top Articles + GA4 Top Pages ─────────────────────────── */}
+      {/* ── ROW 3: Top Articles + Top Pages ─────────────────────────── */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
 
         {/* Top Articles by site views */}
@@ -302,24 +302,24 @@ export default async function AnalyticsPage() {
           </div>
         </div>
 
-        {/* GA4 Top Pages */}
+        {/* Top pages */}
         <div className="rounded-lg border border-border/40 bg-card">
           <div className="flex items-center justify-between p-4 border-b border-border/40">
             <div className="flex items-center gap-2">
               <Globe className="h-4 w-4 text-muted-foreground" />
-              <h2 className="text-sm font-semibold">Top Pages (GA4)</h2>
+              <h2 className="text-sm font-semibold">Top Pages (Umami)</h2>
             </div>
             <span className="text-[10px] text-muted-foreground">last 30 days</span>
           </div>
           <div className="divide-y divide-border/40">
-            {!ga4 ? (
+            {!traffic ? (
               <div className="p-6 text-center">
-                <p className="text-sm text-muted-foreground">GA4 not connected</p>
+                <p className="text-sm text-muted-foreground">Umami not connected</p>
               </div>
-            ) : ga4.topPages.length === 0 ? (
+            ) : traffic.topPages.length === 0 ? (
               <p className="p-6 text-sm text-muted-foreground text-center">No page data yet.</p>
             ) : (
-              ga4.topPages.map((page, i) => {
+              traffic.topPages.map((page, i) => {
                 const label = page.page === '/' ? 'Homepage' : page.page
                 return (
                   <div key={page.page} className="flex items-center gap-3 px-4 py-3">
@@ -360,38 +360,27 @@ export default async function AnalyticsPage() {
         </div>
       </div>
 
-      {/* ── GA4 Setup Card (shown if not configured) ────────────────────── */}
-      {!ga4Ready && (
+      {/* ── Umami setup / connection notice ─────────────────────────── */}
+      {!traffic && (
         <div className="rounded-lg border border-amber-500/20 bg-amber-500/5 p-5">
           <div className="flex items-start gap-3">
             <Settings className="h-4 w-4 text-amber-400 mt-0.5 shrink-0" />
             <div className="space-y-2">
-              <p className="text-sm font-semibold text-amber-300">Connect GA4 for Traffic Analytics</p>
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                To see pageviews, sessions, and traffic sources you need to connect the GA4 Data API.
-                Add these 3 environment variables in Vercel:
+              <p className="text-sm font-semibold text-amber-300">
+                {trafficReady ? 'Umami did not answer' : 'Connect Umami for visitor numbers'}
               </p>
-              <div className="space-y-1 font-mono text-xs">
-                <div className="flex gap-2">
-                  <span className="text-amber-400 shrink-0">GA4_PROPERTY_ID</span>
-                  <span className="text-muted-foreground">— your numeric property ID (e.g. 123456789)</span>
-                </div>
-                <div className="flex gap-2">
-                  <span className="text-amber-400 shrink-0">GA4_SERVICE_ACCOUNT_EMAIL</span>
-                  <span className="text-muted-foreground">— service account email from Google Cloud</span>
-                </div>
-                <div className="flex gap-2">
-                  <span className="text-amber-400 shrink-0">GA4_PRIVATE_KEY</span>
-                  <span className="text-muted-foreground">— the private_key field from your service account JSON</span>
-                </div>
-              </div>
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                {trafficReady
+                  ? 'The API key is set but the request failed. Check that the key is still valid, then reload.'
+                  : 'In Umami, create a key under Settings → API keys. In Vercel, add it to this project as UMAMI_API_KEY and redeploy.'}
+              </p>
               <a
-                href="https://developers.google.com/analytics/devguides/reporting/data/v1/quickstart-client-libraries"
+                href="https://cloud.umami.is"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1 text-xs text-primary hover:underline mt-1"
               >
-                GA4 Data API setup guide <ArrowUpRight className="h-3 w-3" />
+                Open Umami <ArrowUpRight className="h-3 w-3" />
               </a>
             </div>
           </div>

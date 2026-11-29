@@ -62,7 +62,7 @@ function LineChart({ data, loading }: { data: DataPoint[]; loading: boolean }) {
     return (
       <div className="flex flex-col items-center justify-center h-44 text-center">
         <TrendingUp className="h-7 w-7 text-muted-foreground/30 mb-2" />
-        <p className="text-sm text-muted-foreground">No GA4 data available for this period</p>
+        <p className="text-sm text-muted-foreground">No visitor data for this period yet</p>
       </div>
     )
   }
