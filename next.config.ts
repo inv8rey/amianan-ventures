@@ -12,7 +12,7 @@ const csp = [
   "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
   "media-src 'self' https:",
-  `connect-src 'self' ${supabase} ${supabase.replace('https://', 'wss://')} https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://cloud.umami.is https://gateway.umami.is`,
+  `connect-src 'self' ${supabase} ${supabase.replace('https://', 'wss://')} https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://cloud.umami.is https://gateway.umami.is https://us.i.posthog.com https://eu.i.posthog.com`,
   "frame-src https://www.youtube.com https://www.youtube-nocookie.com https://player.vimeo.com",
   "object-src 'none'",
   "base-uri 'self'",

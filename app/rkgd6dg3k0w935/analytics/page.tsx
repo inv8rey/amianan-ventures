@@ -1,5 +1,5 @@
 import { createClient } from '@/lib/supabase/server'
-import { fetchUmamiStats, umamiConfigured } from '@/lib/umami'
+import { fetchPostHogStats, posthogConfigured } from '@/lib/posthog-stats'
 import {
   Globe, Users, FileText, Eye, Mail, TrendingUp,
   BarChart2, ArrowUpRight, Settings, Activity,
@@ -98,9 +98,9 @@ export default async function AnalyticsPage() {
   })
   const maxMonthly = Math.max(...monthlyData.map((d) => d.count), 1)
 
-  // ---- Umami ------------------------------------------------------------------
-  const traffic = await fetchUmamiStats()
-  const trafficReady = umamiConfigured()
+  // ---- PostHog ------------------------------------------------------------------
+  const traffic = await fetchPostHogStats()
+  const trafficReady = posthogConfigured()
 
   // ---------------------------------------------------------------------------
   return (
@@ -110,7 +110,7 @@ export default async function AnalyticsPage() {
         <div>
           <h1 className="text-2xl font-bold">Analytics</h1>
           <p className="text-muted-foreground text-sm mt-1">
-            {traffic ? 'Umami + Supabase data · Last 30 days' : 'Supabase content data · Umami not connected'}
+            {traffic ? 'PostHog + Supabase data · Last 30 days' : 'Supabase content data · PostHog not connected'}
           </p>
         </div>
         <span className="text-xs text-muted-foreground bg-muted/60 px-3 py-1.5 rounded-full">Refreshes every 5 min</span>
@@ -125,7 +125,7 @@ export default async function AnalyticsPage() {
             <Globe className="h-3.5 w-3.5 text-blue-400" />
           </div>
           <p className="text-2xl font-bold">{traffic ? fmt(traffic.totalPageviews) : '—'}</p>
-          {!trafficReady && <p className="text-[10px] text-muted-foreground mt-1">Umami not set up</p>}
+          {!trafficReady && <p className="text-[10px] text-muted-foreground mt-1">PostHog not set up</p>}
         </div>
 
         <div className="rounded-lg border border-border/40 bg-card p-4">
@@ -134,7 +134,7 @@ export default async function AnalyticsPage() {
             <Users className="h-3.5 w-3.5 text-purple-400" />
           </div>
           <p className="text-2xl font-bold">{traffic ? fmt(traffic.totalSessions) : '—'}</p>
-          {!trafficReady && <p className="text-[10px] text-muted-foreground mt-1">Umami not set up</p>}
+          {!trafficReady && <p className="text-[10px] text-muted-foreground mt-1">PostHog not set up</p>}
         </div>
 
         {/* Supabase stats */}
@@ -193,8 +193,8 @@ export default async function AnalyticsPage() {
           ) : (
             <div className="flex flex-col items-center justify-center h-32 text-center">
               <Globe className="h-6 w-6 text-muted-foreground/40 mb-2" />
-              <p className="text-sm text-muted-foreground">Umami not connected</p>
-              <p className="text-xs text-muted-foreground mt-1">Connect Umami to see traffic sources</p>
+              <p className="text-sm text-muted-foreground">PostHog not connected</p>
+              <p className="text-xs text-muted-foreground mt-1">Connect PostHog to see traffic sources</p>
             </div>
           )}
         </div>
@@ -307,14 +307,14 @@ export default async function AnalyticsPage() {
           <div className="flex items-center justify-between p-4 border-b border-border/40">
             <div className="flex items-center gap-2">
               <Globe className="h-4 w-4 text-muted-foreground" />
-              <h2 className="text-sm font-semibold">Top Pages (Umami)</h2>
+              <h2 className="text-sm font-semibold">Top Pages (PostHog)</h2>
             </div>
             <span className="text-[10px] text-muted-foreground">last 30 days</span>
           </div>
           <div className="divide-y divide-border/40">
             {!traffic ? (
               <div className="p-6 text-center">
-                <p className="text-sm text-muted-foreground">Umami not connected</p>
+                <p className="text-sm text-muted-foreground">PostHog not connected</p>
               </div>
             ) : traffic.topPages.length === 0 ? (
               <p className="p-6 text-sm text-muted-foreground text-center">No page data yet.</p>
@@ -360,27 +360,27 @@ export default async function AnalyticsPage() {
         </div>
       </div>
 
-      {/* ── Umami setup / connection notice ─────────────────────────── */}
+      {/* ── PostHog setup / connection notice ─────────────────────────── */}
       {!traffic && (
         <div className="rounded-lg border border-amber-500/20 bg-amber-500/5 p-5">
           <div className="flex items-start gap-3">
             <Settings className="h-4 w-4 text-amber-400 mt-0.5 shrink-0" />
             <div className="space-y-2">
               <p className="text-sm font-semibold text-amber-300">
-                {trafficReady ? 'Umami did not answer' : 'Connect Umami for visitor numbers'}
+                {trafficReady ? 'PostHog did not answer' : 'Connect PostHog for visitor numbers'}
               </p>
               <p className="text-xs text-muted-foreground leading-relaxed">
                 {trafficReady
                   ? 'The API key is set but the request failed. Check that the key is still valid, then reload.'
-                  : 'In Umami, create a key under Settings → API keys. In Vercel, add it to this project as UMAMI_API_KEY and redeploy.'}
+                  : 'In Vercel, add POSTHOG_PROJECT_ID and POSTHOG_PERSONAL_API_KEY (a key with read-only query access) to this project, then redeploy.'}
               </p>
               <a
-                href="https://cloud.umami.is"
+                href="https://app.posthog.com"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1 text-xs text-primary hover:underline mt-1"
               >
-                Open Umami <ArrowUpRight className="h-3 w-3" />
+                Open PostHog <ArrowUpRight className="h-3 w-3" />
               </a>
             </div>
           </div>
