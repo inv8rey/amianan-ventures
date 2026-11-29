@@ -1,8 +1,9 @@
 'use client'
 
 import { useState } from 'react'
+import { createWorker } from 'tesseract.js'
 import { useRouter } from 'next/navigation'
-import { Save, Trash2, Loader2, ExternalLink } from 'lucide-react'
+import { Save, Trash2, Loader2, ExternalLink, Sparkles, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -42,6 +43,18 @@ export function OpportunityForm({ opportunity }: { opportunity?: Opportunity }) 
   const [slugTouched, setSlugTouched] = useState(!isNew)
   const [saving, setSaving] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [extracting, setExtracting] = useState(false)
+  const [sourceText, setSourceText] = useState('')
+  const [sourceUrl, setSourceUrl] = useState('')
+  const [sourceImage, setSourceImage] = useState<{ data: string; mimeType: string; name: string } | null>(null)
+
+  function readSourceImage(file: File) {
+    if (!['image/png','image/jpeg','image/webp'].includes(file.type)) return toast.error('Use a PNG, JPEG, or WebP image')
+    if (file.size > 5_000_000) return toast.error('Image must be under 5 MB')
+    const reader = new FileReader()
+    reader.onload = () => setSourceImage({ data: String(reader.result).split(',')[1], mimeType: file.type, name: file.name || 'Pasted screenshot' })
+    reader.readAsDataURL(file)
+  }
 
   const [form, setForm] = useState<FormState>({
     title: opportunity?.title ?? '',
@@ -59,6 +72,25 @@ export function OpportunityForm({ opportunity }: { opportunity?: Opportunity }) 
 
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) =>
     setForm((f) => ({ ...f, [key]: value }))
+
+  async function autofill() {
+    if (!sourceText.trim() && !sourceUrl.trim() && !sourceImage) return toast.error('Add a link, text, or flyer image first')
+    setExtracting(true)
+    try {
+      let text = sourceText
+      if (sourceImage) {
+        setExtracting(true)
+        const worker = await createWorker('eng', 1, { workerPath: 'https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/worker.min.js', corePath: 'https://cdn.jsdelivr.net/npm/tesseract.js-core@7.0.0', langPath: 'https://tessdata.projectnaptha.com/4.0.0' })
+        try { text = (await worker.recognize(`data:${sourceImage.mimeType};base64,${sourceImage.data}`)).data.text } finally { await worker.terminate() }
+        if (!text.trim()) throw new Error('No text was readable in this image. Try a clearer screenshot.')
+      }
+      const response = await fetch('/api/opportunities/extract', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, url: sourceUrl }) })
+      const result = await response.json()
+      if (!response.ok) throw new Error(result.error || 'Could not extract details')
+      setForm((f) => ({ ...f, title: result.title || f.title, slug: !slugTouched && result.title ? slugify(result.title) : f.slug, category: CATEGORIES.includes(result.category) ? result.category : f.category, organization: result.organization || f.organization, summary: result.summary || f.summary, location: result.location || f.location, deadlineLocal: result.deadline ? toManilaInputValue(result.deadline) : f.deadlineLocal, apply_url: result.apply_url || sourceUrl || f.apply_url, status: 'draft' }))
+      toast.success('Fields filled. Review the details before saving.')
+    } catch (error) { toast.error(error instanceof Error ? error.message : 'Could not extract details') } finally { setExtracting(false) }
+  }
 
   async function save() {
     if (!form.title.trim()) return toast.error('Title is required')
@@ -113,6 +145,14 @@ export function OpportunityForm({ opportunity }: { opportunity?: Opportunity }) 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
       <div className="lg:col-span-2 space-y-5">
+        <div className="rounded-lg border border-border/60 bg-card p-4 space-y-3">
+          <h3 className="text-sm font-semibold">Fill from a source</h3>
+          <Input aria-label="Opportunity source link" type="url" placeholder="Paste a source link (optional)" value={sourceUrl} onChange={e=>setSourceUrl(e.target.value)} />
+          <Textarea aria-label="Opportunity source text or screenshot" rows={3} placeholder="Paste opportunity text here, or focus this box and press Cmd/Ctrl+V to paste a screenshot" value={sourceText} onChange={e=>setSourceText(e.target.value)} onPaste={e=>{const file=Array.from(e.clipboardData.items).find(item=>item.type.startsWith('image/'))?.getAsFile();if(file){e.preventDefault();readSourceImage(file)}}} />
+          {sourceImage&&<div className="flex items-start gap-3 rounded-md border p-3"><img src={`data:${sourceImage.mimeType};base64,${sourceImage.data}`} alt="Screenshot ready for opportunity autofill" className="max-h-48 max-w-full rounded object-contain"/><div className="min-w-0 flex-1"><p className="break-all text-sm text-muted-foreground">{sourceImage.name}</p><Button type="button" variant="outline" size="sm" className="mt-2" onClick={()=>setSourceImage(null)}><X className="mr-1 h-4 w-4"/>Remove image</Button></div></div>}
+          <Input aria-label="Opportunity flyer image" type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>{const file=e.target.files?.[0];if(file)readSourceImage(file)}} />
+          <Button type="button" variant="outline" onClick={autofill} disabled={extracting}><Sparkles className="h-4 w-4 mr-1"/>{extracting?(sourceImage?'Reading screenshot in your browser…':'Reading source…'):'Fill fields from source'}</Button>
+        </div>
         <div className="space-y-1.5">
           <Label htmlFor="title">Title *</Label>
           <Input
