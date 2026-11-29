@@ -21,6 +21,14 @@ const csp = [
   'upgrade-insecure-requests',
 ].join('; ')
 
+// The admin's flyer reader (Tesseract OCR) runs in the browser. Only the admin area may load
+// its files, and only from these exact packages; public pages keep the stricter policy.
+const ocrFiles = 'https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/ https://cdn.jsdelivr.net/npm/tesseract.js-core@7.0.0/'
+const adminCsp = csp
+  .replace("script-src 'self'", `script-src 'self' 'wasm-unsafe-eval' ${ocrFiles}`)
+  .replace("connect-src 'self'", `connect-src 'self' ${ocrFiles} https://tessdata.projectnaptha.com`)
+  .replace("frame-src ", "worker-src 'self' blob:; frame-src ")
+
 const securityHeaders = [
   { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains' },
   { key: 'X-Content-Type-Options', value: 'nosniff' },
@@ -35,7 +43,13 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   async headers() {
-    return [{ source: '/:path*', headers: securityHeaders }]
+    return [
+      { source: '/:path*', headers: securityHeaders },
+      // A later rule replaces the same header, for the admin area only
+      ...(process.env.NODE_ENV === 'production'
+        ? [{ source: '/rkgd6dg3k0w935/:path*', headers: [{ key: 'Content-Security-Policy', value: adminCsp }] }]
+        : []),
+    ]
   },
   async redirects() {
     return [

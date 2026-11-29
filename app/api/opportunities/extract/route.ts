@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server'
 import { getSessionRole } from '@/lib/admin-auth'
 import { Readability } from '@mozilla/readability'
-import { JSDOM } from 'jsdom'
+// linkedom is a light HTML parser that runs on Vercel (jsdom fails to load there)
+import { parseHTML } from 'linkedom'
 
 const categories = ['funding-grants','competition','program-incubation','events','partnerships','jobs-fellowships'] as const
 
@@ -36,10 +37,12 @@ export async function POST(request: Request) {
       const response = await fetch(url, { signal: AbortSignal.timeout(10000), headers: { 'User-Agent': 'AmiananOpportunityImporter/1.0' } })
       if (!response.ok) return NextResponse.json({ error: 'Could not read that page. Paste its text or upload an image instead.' }, { status: 422 })
       const html = (await response.text()).slice(0, 1_000_000)
-      const dom = new JSDOM(html, { url: url.toString() })
-      const article = new Readability(dom.window.document).parse()
-      const fallbackTitle = dom.window.document.querySelector('meta[property="og:title"]')?.getAttribute('content') || dom.window.document.title || ''
-      const fallbackDescription = dom.window.document.querySelector('meta[property="og:description"],meta[name="description"]')?.getAttribute('content') || ''
+      const { document } = parseHTML(html)
+      // Read the page's own tags first: Readability rewrites the document it parses
+      const fallbackTitle = document.querySelector('meta[property="og:title"]')?.getAttribute('content') || document.querySelector('title')?.textContent || ''
+      const fallbackDescription = document.querySelector('meta[property="og:description"],meta[name="description"]')?.getAttribute('content') || ''
+      let article: ReturnType<Readability['parse']> = null
+      try { article = new Readability(document as unknown as Document).parse() } catch { /* use the page's tags */ }
       source = `${article?.title || fallbackTitle}\n${article?.textContent?.slice(0,10000) || fallbackDescription}`
       pageTitle = article?.title || fallbackTitle
       pageUrl = url.toString()
