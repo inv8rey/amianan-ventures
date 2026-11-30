@@ -8,8 +8,7 @@ import {
   ChevronLeft, ChevronRight, Pencil, User,
   MessageCircle, CalendarCheck, Lightbulb, BookOpen,
 } from 'lucide-react'
-import { ROLE_LABELS } from '@/types/contributor'
-import type { ContentType, ContributorRole } from '@/types/contributor'
+import type { ContentType } from '@/types/contributor'
 
 export interface CommunityContribution {
   id: string
@@ -18,12 +17,6 @@ export interface CommunityContribution {
   content_type: ContentType
   cover_image_url: string | null
   published_at: string | null
-  contributor: {
-    display_name: string
-    role: string | null
-    organization: string | null
-    photo_url: string | null
-  } | null
 }
 
 type Filter = 'all' | ContentType
@@ -203,44 +196,6 @@ function ContributionCard({ contribution: c }: { contribution: CommunityContribu
           {c.summary}
         </p>
 
-        {/* Author byline */}
-        {c.contributor && (
-          <div className="flex items-center gap-2.5 mt-2 pt-3 border-t border-zinc-100">
-            {c.contributor.photo_url ? (
-              <div className="relative w-8 h-8 rounded-full overflow-hidden shrink-0 border border-zinc-200">
-                <Image
-                  src={c.contributor.photo_url}
-                  alt={c.contributor.display_name}
-                  fill
-                  className="object-cover"
-                  sizes="32px"
-                  unoptimized
-                />
-              </div>
-            ) : (
-              <div className="w-8 h-8 rounded-full bg-zinc-900 flex items-center justify-center shrink-0">
-                <span className="text-[11px] font-semibold text-white">
-                  {c.contributor.display_name.charAt(0).toUpperCase()}
-                </span>
-              </div>
-            )}
-            <div className="min-w-0">
-              <p className="text-xs font-bold text-zinc-900 truncate">
-                {c.contributor.display_name}
-              </p>
-              {(c.contributor.role || c.contributor.organization) && (
-                <p className="text-[10px] text-zinc-400 truncate leading-none mt-0.5">
-                  {[
-                    c.contributor.role
-                      ? (ROLE_LABELS[c.contributor.role as ContributorRole] ?? c.contributor.role)
-                      : null,
-                    c.contributor.organization,
-                  ].filter(Boolean).join(', ')}
-                </p>
-              )}
-            </div>
-          </div>
-        )}
       </div>
     </Link>
   )

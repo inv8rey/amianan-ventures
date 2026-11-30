@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import Image from 'next/image'
 import { format } from 'date-fns'
-import { ArrowRight, ChevronRight } from 'lucide-react'
+import { ArrowRight } from 'lucide-react'
 import { getFeaturedArticles, getPublishedArticles } from '@/lib/queries'
 import { getUpcomingOpportunities } from '@/lib/opportunities'
 import { requestTime } from '@/lib/countdown'
@@ -9,7 +9,7 @@ import { CommunityContributions } from '@/components/site/CommunityContributions
 import { OpportunitiesSidebar } from '@/components/site/opportunities/OpportunitiesSidebar'
 import type { CommunityContribution } from '@/components/site/CommunityContributions'
 import type { Article, Location } from '@/types'
-import { ROLE_LABELS, type ContributorRole, type ContentType } from '@/types/contributor'
+import type { ContentType } from '@/types/contributor'
 
 async function getEcosystemContributions(): Promise<CommunityContribution[]> {
   try {
@@ -17,25 +17,19 @@ async function getEcosystemContributions(): Promise<CommunityContribution[]> {
     const supabase = createServiceClient()
     const { data } = await supabase
       .from('contributor_submissions')
-      .select('id, headline, summary, content_type, cover_image_url, published_at, contributor_profiles(display_name, role, organization, photo_url)')
+      .select('id, headline, summary, content_type, cover_image_url, published_at')
       .eq('status', 'published')
       .order('published_at', { ascending: false })
       .limit(20)
     if (!data) return []
-    return data.map((s) => {
-      const profile = Array.isArray(s.contributor_profiles)
-        ? (s.contributor_profiles[0] ?? null)
-        : (s.contributor_profiles as { display_name: string; role: string | null; organization: string | null; photo_url: string | null } | null)
-      return {
-        id: s.id,
-        headline: s.headline,
-        summary: s.summary,
-        content_type: s.content_type as ContentType,
-        cover_image_url: s.cover_image_url,
-        published_at: s.published_at,
-        contributor: profile,
-      }
-    })
+    return data.map((s) => ({
+      id: s.id,
+      headline: s.headline,
+      summary: s.summary,
+      content_type: s.content_type as ContentType,
+      cover_image_url: s.cover_image_url,
+      published_at: s.published_at,
+    }))
   } catch {
     return []
   }
@@ -248,110 +242,12 @@ function FounderStoriesFeature({ story }: { story: Article | null }) {
   )
 }
 
-// ─── Contributors strip ────────────────────────────────────────
-interface PublicContributor {
-  id: string
-  display_name: string
-  role: string | null
-  organization: string | null
-  photo_url: string | null
-  published_count: number
-}
-
-function ContributorsStrip({ contributors }: { contributors: PublicContributor[] }) {
-  if (contributors.length === 0) return null
-  return (
-    <section className="py-8 border-t border-zinc-200">
-      <div className="flex items-center justify-between mb-5">
-        <div className="section-label mb-0">Community Contributors</div>
-        <Link href="/contact?topic=story#message" className="text-[10px] font-bold text-[#131314] hover:underline uppercase tracking-wider flex items-center gap-0.5">
-          Share a story <ChevronRight className="h-3 w-3" />
-        </Link>
-      </div>
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
-        {contributors.map((c) => (
-          <Link
-            key={c.id}
-            href={`/contributors/${c.id}`}
-            className="group flex flex-col items-center text-center gap-2 p-4 rounded-xl border border-zinc-200 bg-white hover:border-[#131314]/40 hover:shadow-sm transition-all"
-          >
-            {c.photo_url ? (
-              <div className="relative w-14 h-14 rounded-full overflow-hidden border-2 border-zinc-200 group-hover:border-[#131314]/40 transition-colors">
-                <Image src={c.photo_url} alt={c.display_name} fill className="object-cover" sizes="56px" />
-              </div>
-            ) : (
-              <div className="w-14 h-14 rounded-full bg-zinc-900 flex items-center justify-center border-2 border-zinc-200 group-hover:border-[#131314]/40 transition-colors">
-                <span className="text-xl font-semibold text-white">
-                  {c.display_name.charAt(0).toUpperCase()}
-                </span>
-              </div>
-            )}
-            <div className="min-w-0 w-full">
-              <p className="text-xs font-bold text-zinc-900 group-hover:text-[#131314] transition-colors truncate">{c.display_name}</p>
-              {c.role && (
-                <p className="text-[10px] text-zinc-400 truncate mt-0.5">
-                  {ROLE_LABELS[c.role as ContributorRole] ?? c.role}
-                </p>
-              )}
-              <p className="text-[10px] font-semibold text-[#131314] mt-1">
-                {c.published_count} article{c.published_count !== 1 ? 's' : ''}
-              </p>
-            </div>
-          </Link>
-        ))}
-      </div>
-    </section>
-  )
-}
-
-async function getPublishedContributors(): Promise<PublicContributor[]> {
-  try {
-    const { createServiceClient } = await import('@/lib/supabase/service')
-    const supabase = createServiceClient()
-
-    // Get contributors who have at least one published submission
-    const { data: subs } = await supabase
-      .from('contributor_submissions')
-      .select('contributor_id')
-      .eq('status', 'published')
-
-    if (!subs || subs.length === 0) return []
-
-    // Count published per contributor
-    const countMap: Record<string, number> = {}
-    for (const s of subs) {
-      countMap[s.contributor_id] = (countMap[s.contributor_id] ?? 0) + 1
-    }
-
-    const contributorIds = Object.keys(countMap)
-
-    const { data: profiles } = await supabase
-      .from('contributor_profiles')
-      .select('id, display_name, role, organization, photo_url')
-      .in('id', contributorIds)
-
-    if (!profiles) return []
-
-    return profiles.map((p) => ({
-      id: p.id,
-      display_name: p.display_name,
-      role: p.role,
-      organization: p.organization,
-      photo_url: p.photo_url,
-      published_count: countMap[p.id] ?? 0,
-    })).sort((a, b) => b.published_count - a.published_count)
-  } catch {
-    return []
-  }
-}
-
 export default async function HomePage() {
-  const [featured, news, founderStories, opportunities, contributors, ecosystemContributions] = await Promise.all([
+  const [featured, news, founderStories, opportunities, ecosystemContributions] = await Promise.all([
     getFeaturedArticles(1).catch(() => [] as Article[]),
     getPublishedArticles(12, 'news').catch(() => [] as Article[]),
     getPublishedArticles(6, 'founder-stories').catch(() => [] as Article[]),
     getUpcomingOpportunities(4),
-    getPublishedContributors(),
     getEcosystemContributions(),
   ])
 
@@ -398,7 +294,6 @@ export default async function HomePage() {
       <div className="border-t border-zinc-300/70 bg-white">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <CommunityContributions contributions={ecosystemContributions} />
-          <ContributorsStrip contributors={contributors} />
         </div>
       </div>
     </div>

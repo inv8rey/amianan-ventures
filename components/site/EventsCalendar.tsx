@@ -295,11 +295,11 @@ export function EventsCalendar({ events }: Props) {
                         </div>
                         <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-zinc-500 mt-2">
                           <span className="flex items-center gap-1">
-                            <Clock className="h-3 w-3 text-[#befc65]" />
+                            <Clock className="h-3 w-3 text-[#3f6212]" />
                             {phTimeStr(e.date)}{e.end_date ? ` – ${phTimeStr(e.end_date)}` : ''}
                           </span>
                           <span className="flex items-center gap-1">
-                            <MapPin className="h-3 w-3 text-[#befc65]" />
+                            <MapPin className="h-3 w-3 text-[#3f6212]" />
                             {e.location}
                           </span>
                         </div>
@@ -420,11 +420,11 @@ function EventListRow({ event: e, isPast }: { event: Event; isPast: boolean }) {
         <p className="text-xs text-zinc-500 line-clamp-1 mb-2">{e.description}</p>
         <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-zinc-400">
           <span className="flex items-center gap-1">
-            <Clock className="h-3 w-3 text-[#befc65]" />
+            <Clock className="h-3 w-3 text-[#3f6212]" />
             {phDateStr(e.date)} · {phTimeStr(e.date)}
           </span>
           <span className="flex items-center gap-1">
-            <MapPin className="h-3 w-3 text-[#befc65]" />
+            <MapPin className="h-3 w-3 text-[#3f6212]" />
             {e.location}
           </span>
         </div>

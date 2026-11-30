@@ -88,7 +88,7 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
 
           {/* ── Article ── */}
           <article>
-            <Link href="/news" className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-400 hover:text-zinc-900 transition-colors mb-6 uppercase tracking-wider">
+            <Link href="/news" className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-500 hover:text-zinc-900 transition-colors mb-6 uppercase tracking-wider">
               <ArrowLeft className="h-3.5 w-3.5" /> News
             </Link>
 
@@ -97,7 +97,7 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
               {article.location && (
                 <>
                   <span className="text-zinc-300">·</span>
-                  <span className="text-[10px] font-semibold text-zinc-400 uppercase tracking-wider flex items-center gap-0.5">
+                  <span className="text-[10px] font-semibold text-[#3f6212] uppercase tracking-wider flex items-center gap-0.5">
                     <MapPin className="h-2.5 w-2.5" />{locationLabel[article.location]}
                   </span>
                 </>
@@ -110,7 +110,7 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
 
             <p className="text-base text-zinc-500 leading-relaxed mb-5 font-medium">{article.excerpt}</p>
 
-            <div className="flex flex-wrap items-center gap-4 text-xs text-zinc-400 pb-5 mb-6 border-b border-zinc-200">
+            <div className="flex flex-wrap items-center gap-4 text-xs text-zinc-500 pb-5 mb-6 border-b border-zinc-200">
               <span className="flex items-center gap-1.5 font-semibold text-zinc-600">
                 <User className="h-3.5 w-3.5" /> {article.author}
               </span>
@@ -158,14 +158,14 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
                         )}
                         <div className="min-w-0">
                           {a.location && (
-                            <span className="text-[9px] font-bold text-[#befc65] uppercase tracking-wider block mb-0.5">
+                            <span className="text-[10px] font-bold text-[#3f6212] uppercase tracking-wider block mb-0.5">
                               {locationLabel[a.location]}
                             </span>
                           )}
                           <h4 className="text-xs font-semibold text-zinc-800 group-hover:text-[#131314] transition-colors line-clamp-2 leading-snug">
                             {a.title}
                           </h4>
-                          <p className="text-[10px] text-zinc-400 mt-0.5">
+                          <p className="text-[11px] text-zinc-500 mt-0.5">
                             {a.published_at ? format(new Date(a.published_at), 'MMM d, yyyy') : ''}
                           </p>
                         </div>

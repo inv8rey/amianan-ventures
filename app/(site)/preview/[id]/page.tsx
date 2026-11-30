@@ -95,7 +95,7 @@ export default async function PreviewPage({
             </Link>
 
             <div className="flex items-center gap-2 mb-3">
-              <span className={`text-[10px] font-semibold uppercase tracking-wider ${article.category === 'founder-stories' ? 'text-[#d97706]' : 'text-[#befc65]'}`}>
+              <span className={`text-[10px] font-semibold uppercase tracking-wider ${article.category === 'founder-stories' ? 'text-[#b45309]' : 'text-[#3f6212]'}`}>
                 {article.category === 'founder-stories' ? 'Founder Story' : 'News'}
               </span>
             </div>
@@ -192,7 +192,7 @@ export default async function PreviewPage({
           )}
 
           <div className="flex items-center gap-2 mb-3">
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-[#befc65]">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-[#3f6212]">
               {(CONTENT_TYPE_LABELS as Record<string, string>)[sub.content_type] ?? sub.content_type}
             </span>
           </div>
