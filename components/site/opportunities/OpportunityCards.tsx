@@ -3,6 +3,7 @@ import { ArrowUpRight, Briefcase, Building2, CalendarDays, Coins, Handshake, Map
 import type { LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { formatDeadlineDate, formatDeadlineFull } from '@/lib/countdown'
+import { formatFunding } from '@/lib/funding'
 import { OPPORTUNITY_CATEGORY_LABELS } from '@/types/opportunities'
 import type { Opportunity, OpportunityCategory } from '@/types/opportunities'
 import { CountdownBadge, CountdownTiles } from './Countdown'
@@ -36,6 +37,11 @@ export function CategoryPill({ category }: { category: OpportunityCategory }) {
       {OPPORTUNITY_CATEGORY_LABELS[category]}
     </span>
   )
+}
+
+/** "₱500,000" for funding opportunities that state an amount, otherwise ''. */
+function fundingOf(o: Opportunity) {
+  return o.category === 'funding-grants' ? formatFunding(o.funding_max, o.funding_currency) : ''
 }
 
 /** External application link when there is one, otherwise the opportunity's place in the directory. */
@@ -73,6 +79,11 @@ export function FeaturedOpportunityCard({ opportunity: o, now }: { opportunity: 
             </a>
           </h3>
           <p className="mt-1.5 text-[13px] text-zinc-600">{o.organization}</p>
+          {fundingOf(o) && (
+            <p className="mt-2 text-[13px] text-zinc-600">
+              Up to <strong className="text-base font-semibold text-[#131314]">{fundingOf(o)}</strong>
+            </p>
+          )}
           {o.location && (
             <p className="mt-1 flex items-center gap-1 text-xs text-zinc-500">
               <MapPin className="h-3 w-3 shrink-0" aria-hidden /> {o.location}
@@ -117,6 +128,12 @@ export function OpportunityCard({ opportunity: o, now }: { opportunity: Opportun
           {o.organization}
           {o.location && <> · {o.location}</>}
         </p>
+        {fundingOf(o) && (
+          <p className="mt-1.5 flex items-center gap-1.5 text-xs text-zinc-700">
+            <Coins className="h-3.5 w-3.5 shrink-0 text-[#3f6212]" aria-hidden />
+            <span>Up to <strong className="font-semibold text-[#131314]">{fundingOf(o)}</strong></span>
+          </p>
+        )}
         <p className="mt-2 flex items-center gap-1.5 text-xs text-zinc-700">
           <CalendarDays className="h-3.5 w-3.5 shrink-0" aria-hidden />
           <span>Deadline: <time dateTime={o.deadline}>{formatDeadlineDate(o.deadline)}</time></span>
@@ -162,6 +179,15 @@ export function OpportunityListCard({ opportunity: o, now }: { opportunity: Oppo
         </a>
       </h3>
       {o.summary && <p className="mt-1.5 line-clamp-3 text-sm leading-relaxed text-zinc-600">{o.summary}</p>}
+      {fundingOf(o) && (
+        <div className="mt-4 flex items-center gap-3 rounded-xl bg-[#f3f9e6] px-3.5 py-2.5">
+          <Coins className="h-5 w-5 shrink-0 text-[#3f6212]" strokeWidth={1.8} aria-hidden />
+          <p className="leading-tight">
+            <span className="block text-[11px] font-semibold uppercase tracking-[0.08em] text-[#3f6212]">Funding</span>
+            <span className="text-[15px] text-zinc-700">Up to <strong className="font-semibold text-[#131314]">{fundingOf(o)}</strong></span>
+          </p>
+        </div>
+      )}
       <div className="mt-auto pt-4">
         <div className="space-y-1.5 border-t border-zinc-200 pt-3 text-[13px] text-zinc-700">
           <p className="flex items-center gap-2">

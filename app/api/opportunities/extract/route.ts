@@ -3,6 +3,7 @@ import { getSessionRole } from '@/lib/admin-auth'
 import { Readability } from '@mozilla/readability'
 // linkedom is a light HTML parser that runs on Vercel (jsdom fails to load there)
 import { parseHTML } from 'linkedom'
+import { findFundingInText } from '@/lib/funding'
 
 const categories = ['funding-grants','competition','program-incubation','events','partnerships','jobs-fellowships'] as const
 
@@ -19,7 +20,8 @@ function extractLocally(text: string, pageTitle = '', pageUrl = '') {
   const parsedDate = dateMatch ? new Date(dateMatch[1]) : null
   const location = clean.match(/Northern Luzon|Cordillera(?: Administrative Region)?|Ilocos(?: Region)?|Cagayan Valley|Philippines/i)?.[0] || ''
   const applyLink = clean.match(/https?:\/\/[^\s<>"']+/i)?.[0] || pageUrl
-  return { title, category, organization: '', summary: clean.slice(0,700), location, deadline: parsedDate && !Number.isNaN(parsedDate.getTime()) ? parsedDate.toISOString() : null, apply_url: applyLink }
+  const funding = findFundingInText(clean)
+  return { title, category, organization: '', summary: clean.slice(0,700), location, funding_max: funding?.amount ?? null, funding_currency: funding?.currency ?? null, deadline: parsedDate && !Number.isNaN(parsedDate.getTime()) ? parsedDate.toISOString() : null, apply_url: applyLink }
 }
 
 export async function POST(request: Request) {

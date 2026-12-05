@@ -16,6 +16,8 @@ import { createClient } from '@/lib/supabase/client'
 import { toast } from 'sonner'
 import { fromManilaInputValue, toManilaInputValue } from '@/lib/countdown'
 import { toPlainLine, toPlainText } from '@/lib/plain-text'
+import { FUNDING_CURRENCIES, formatFunding, parseFundingInput } from '@/lib/funding'
+import type { FundingCurrency } from '@/lib/funding'
 import { OPPORTUNITY_CATEGORY_LABELS } from '@/types/opportunities'
 import type { Opportunity, OpportunityCategory } from '@/types/opportunities'
 
@@ -34,6 +36,8 @@ interface FormState {
   deadlineLocal: string // Manila wall-clock "YYYY-MM-DDTHH:mm"
   apply_url: string
   cover_image: string | null
+  fundingInput: string // typed amount, e.g. "500,000" or "1.5M"
+  fundingCurrency: FundingCurrency
   featured: boolean
   status: 'draft' | 'published'
 }
@@ -67,6 +71,8 @@ export function OpportunityForm({ opportunity }: { opportunity?: Opportunity }) 
     deadlineLocal: toManilaInputValue(opportunity?.deadline ?? null),
     apply_url: opportunity?.apply_url ?? '',
     cover_image: opportunity?.cover_image ?? null,
+    fundingInput: opportunity?.funding_max ? Number(opportunity.funding_max).toLocaleString('en-US') : '',
+    fundingCurrency: opportunity?.funding_currency === 'USD' ? 'USD' : 'PHP',
     featured: opportunity?.featured ?? false,
     status: opportunity?.status ?? 'draft',
   })
@@ -89,7 +95,7 @@ export function OpportunityForm({ opportunity }: { opportunity?: Opportunity }) 
       const result = await response.json()
       if (!response.ok) throw new Error(result.error || 'Could not extract details')
       const title = toPlainLine(result.title)
-      setForm((f) => ({ ...f, title: title || f.title, slug: !slugTouched && title ? slugify(title) : f.slug, category: CATEGORIES.includes(result.category) ? result.category : f.category, organization: toPlainLine(result.organization) || f.organization, summary: toPlainText(result.summary) || f.summary, location: toPlainLine(result.location) || f.location, deadlineLocal: result.deadline ? toManilaInputValue(result.deadline) : f.deadlineLocal, apply_url: result.apply_url || sourceUrl || f.apply_url, status: 'draft' }))
+      setForm((f) => ({ ...f, title: title || f.title, slug: !slugTouched && title ? slugify(title) : f.slug, category: CATEGORIES.includes(result.category) ? result.category : f.category, organization: toPlainLine(result.organization) || f.organization, summary: toPlainText(result.summary) || f.summary, location: toPlainLine(result.location) || f.location, deadlineLocal: result.deadline ? toManilaInputValue(result.deadline) : f.deadlineLocal, apply_url: result.apply_url || sourceUrl || f.apply_url, fundingInput: result.funding_max ? Number(result.funding_max).toLocaleString('en-US') : f.fundingInput, fundingCurrency: result.funding_currency === 'USD' ? 'USD' : result.funding_max ? 'PHP' : f.fundingCurrency, status: 'draft' }))
       toast.success('Fields filled. Review the details before saving.')
     } catch (error) { toast.error(error instanceof Error ? error.message : 'Could not extract details') } finally { setExtracting(false) }
   }
@@ -106,6 +112,9 @@ export function OpportunityForm({ opportunity }: { opportunity?: Opportunity }) 
     const deadline = fromManilaInputValue(form.deadlineLocal)
     if (!deadline) return toast.error('Application deadline is required')
     if (form.apply_url && !/^https?:\/\//i.test(form.apply_url)) return toast.error('Application link must start with https://')
+    const isFunding = form.category === 'funding-grants'
+    const fundingMax = isFunding && form.fundingInput.trim() ? parseFundingInput(form.fundingInput) : null
+    if (isFunding && form.fundingInput.trim() && !fundingMax) return toast.error('Enter the funding amount as a number, for example 500,000 or 1.5M')
 
     const payload = {
       title,
@@ -117,6 +126,8 @@ export function OpportunityForm({ opportunity }: { opportunity?: Opportunity }) 
       deadline,
       apply_url: form.apply_url.trim() || null,
       cover_image: form.cover_image,
+      funding_max: fundingMax,
+      funding_currency: form.fundingCurrency,
       featured: form.featured,
       status: form.status,
     }
@@ -216,6 +227,35 @@ export function OpportunityForm({ opportunity }: { opportunity?: Opportunity }) 
             <Input id="location" value={form.location} onChange={(e) => set('location', e.target.value)} placeholder="Northern Luzon, Nationwide…" />
           </div>
         </div>
+
+        {form.category === 'funding-grants' && (
+          <div className="space-y-1.5">
+            <Label htmlFor="funding">Funding, up to</Label>
+            <div className="flex gap-2">
+              <Select value={form.fundingCurrency} onValueChange={(v) => v && set('fundingCurrency', v as FundingCurrency)}>
+                <SelectTrigger className="w-24" aria-label="Currency"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {FUNDING_CURRENCIES.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+                </SelectContent>
+              </Select>
+              <Input
+                id="funding"
+                inputMode="decimal"
+                value={form.fundingInput}
+                onChange={(e) => set('fundingInput', e.target.value)}
+                placeholder="500,000 or 1.5M"
+                aria-describedby="funding-help"
+              />
+            </div>
+            <p id="funding-help" className="text-xs text-muted-foreground">
+              {form.fundingInput.trim()
+                ? (parseFundingInput(form.fundingInput)
+                    ? <>Cards will show <strong>Up to {formatFunding(parseFundingInput(form.fundingInput), form.fundingCurrency)}</strong></>
+                    : 'Use a number, for example 500,000 or 1.5M')
+                : 'The most an applicant can receive. Leave empty if the call does not say.'}
+            </p>
+          </div>
+        )}
 
         <div className="space-y-1.5">
           <Label htmlFor="apply_url">Official application link</Label>
