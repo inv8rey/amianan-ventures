@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { getSessionRole } from '@/lib/admin-auth'
 import { createServiceClient } from '@/lib/supabase/service'
+import { toPlainLine, toPlainText } from '@/lib/plain-text'
 import type { OpportunityCategory } from '@/types/opportunities'
 
 const categories = new Set<OpportunityCategory>(['funding-grants','competition','program-incubation','events','partnerships','jobs-fellowships'])
@@ -24,9 +25,10 @@ export async function POST(request: Request) {
   try { source = new URL(item.source_url) } catch { return NextResponse.json({ error: 'A valid official source link is required.' }, { status: 422 }) }
   if (!tags.includes('opportunity-candidate') || !categories.has(category)) return NextResponse.json({ error: 'This finding is not classified as a publishable opportunity. Verify it as an open call first.' }, { status: 422 })
   if (!deadline || Number.isNaN(deadline.getTime()) || deadline.getTime() <= Date.now()) return NextResponse.json({ error: 'A verified future deadline is required. This finding cannot be published as open.' }, { status: 422 })
-  if (!item.title?.trim() || !item.organization?.trim()) return NextResponse.json({ error: 'A title and organizing institution are required.' }, { status: 422 })
+  const title = toPlainLine(item.title), organization = toPlainLine(item.organization)
+  if (!title || !organization) return NextResponse.json({ error: 'A title and organizing institution are required.' }, { status: 422 })
   if (!['https:'].includes(source.protocol)) return NextResponse.json({ error: 'The source link must use HTTPS.' }, { status: 422 })
-  const summary = String(item.summary || item.source_excerpt || '').trim().slice(0, 1600)
+  const summary = toPlainText(item.summary || item.source_excerpt).slice(0, 1600)
   if (!summary) return NextResponse.json({ error: 'A source-backed summary is required.' }, { status: 422 })
 
   // Make repeated clicks idempotent for the same official application URL.
@@ -40,10 +42,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ success: true, alreadyPublished: true, publicPath: '/opportunities#open', opportunityId: existing.id, slug: existing.slug })
   }
 
-  const slug = `${slugify(item.title) || 'opportunity'}-${String(item.id).slice(0, 8)}`
+  const slug = `${slugify(title) || 'opportunity'}-${String(item.id).slice(0, 8)}`
   const { data: published, error: insertError } = await supabase.from('opportunities').insert({
-    title: item.title.trim().slice(0, 180), slug, category, organization: item.organization.trim().slice(0, 180),
-    summary, location: typeof item.location === 'string' ? item.location.trim().slice(0, 180) || null : null,
+    title: title.slice(0, 180), slug, category, organization: organization.slice(0, 180),
+    summary, location: typeof item.location === 'string' ? toPlainLine(item.location).slice(0, 180) || null : null,
     deadline: deadline.toISOString(), apply_url: source.toString(), cover_image: null, featured: false, status: 'published',
   }).select('id,slug').single()
   if (insertError || !published) return NextResponse.json({ error: 'Could not publish this opportunity. Check whether it already exists.' }, { status: 500 })

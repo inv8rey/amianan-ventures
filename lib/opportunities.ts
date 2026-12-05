@@ -1,5 +1,15 @@
 import { createClient } from '@/lib/supabase/server'
+import { toPlainLine, toPlainText } from '@/lib/plain-text'
 import type { Opportunity, OpportunityCategory } from '@/types/opportunities'
+
+/** Records saved before text cleaning may still carry styled characters. */
+const plain = (o: Opportunity): Opportunity => ({
+  ...o,
+  title: toPlainLine(o.title),
+  organization: toPlainLine(o.organization),
+  summary: o.summary ? toPlainText(o.summary) : o.summary,
+  location: o.location ? toPlainLine(o.location) : o.location,
+})
 
 export interface OpportunityList {
   items: Opportunity[]
@@ -27,7 +37,7 @@ export async function getUpcomingOpportunities(
 
     const { data, error } = await query
     if (error) throw error
-    if (data && data.length > 0) return { items: data as Opportunity[], isSample: false }
+    if (data && data.length > 0) return { items: (data as Opportunity[]).map(plain), isSample: false }
   } catch (e) {
     if (process.env.NODE_ENV !== 'development') {
       console.error('[opportunities] query failed:', e instanceof Error ? e.message : e)
@@ -48,7 +58,7 @@ export async function getRecentlyClosedOpportunities(limit = 6): Promise<Opportu
       .order('deadline', { ascending: false })
       .limit(limit)
     if (error) throw error
-    return (data ?? []) as Opportunity[]
+    return ((data ?? []) as Opportunity[]).map(plain)
   } catch {
     return []
   }

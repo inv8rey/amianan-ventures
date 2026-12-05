@@ -129,11 +129,29 @@ export function OpportunityCard({ opportunity: o, now }: { opportunity: Opportun
 
 /** Text-led card for the Opportunities directory: details, deadline and a live countdown. */
 export function OpportunityListCard({ opportunity: o, now }: { opportunity: Opportunity; now: number }) {
+  const Icon = CATEGORY_ICON[o.category]
   return (
     <article
       id={o.slug}
-      className="group relative flex scroll-mt-32 flex-col rounded-2xl border border-zinc-200 bg-white p-5 transition-colors hover:border-zinc-400"
+      className="group relative flex scroll-mt-32 flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white transition-colors hover:border-zinc-400"
     >
+      {/* Cover image, or a branded panel with the category icon when there is none */}
+      <div className="relative aspect-[16/9] shrink-0 overflow-hidden border-b border-zinc-200 bg-[#131314]">
+        {o.cover_image ? (
+          <Image
+            src={o.cover_image}
+            alt=""
+            fill
+            sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 400px"
+            className="object-cover object-top transition-transform duration-500 group-hover:scale-[1.03]"
+          />
+        ) : (
+          <div className="flex h-full items-center justify-center bg-[radial-gradient(circle_at_30%_20%,#2a3a12_0%,#131314_65%)]">
+            <Icon className="h-12 w-12 text-[#befc65]" strokeWidth={1.4} aria-hidden />
+          </div>
+        )}
+      </div>
+      <div className="flex flex-1 flex-col p-5">
       <div className="flex items-start justify-between gap-3">
         <CategoryPill category={o.category} />
         <CountdownBadge deadline={o.deadline} initialNow={now} />
@@ -166,6 +184,7 @@ export function OpportunityListCard({ opportunity: o, now }: { opportunity: Oppo
             View details <ArrowUpRight className="h-4 w-4" aria-hidden />
           </span>
         )}
+      </div>
       </div>
     </article>
   )

@@ -15,6 +15,7 @@ import { ImageUpload } from '@/components/admin/ImageUpload'
 import { createClient } from '@/lib/supabase/client'
 import { toast } from 'sonner'
 import { fromManilaInputValue, toManilaInputValue } from '@/lib/countdown'
+import { toPlainLine, toPlainText } from '@/lib/plain-text'
 import { OPPORTUNITY_CATEGORY_LABELS } from '@/types/opportunities'
 import type { Opportunity, OpportunityCategory } from '@/types/opportunities'
 
@@ -57,12 +58,12 @@ export function OpportunityForm({ opportunity }: { opportunity?: Opportunity }) 
   }
 
   const [form, setForm] = useState<FormState>({
-    title: opportunity?.title ?? '',
+    title: toPlainLine(opportunity?.title),
     slug: opportunity?.slug ?? '',
     category: opportunity?.category ?? 'funding-grants',
-    organization: opportunity?.organization ?? '',
-    summary: opportunity?.summary ?? '',
-    location: opportunity?.location ?? '',
+    organization: toPlainLine(opportunity?.organization),
+    summary: toPlainText(opportunity?.summary),
+    location: toPlainLine(opportunity?.location),
     deadlineLocal: toManilaInputValue(opportunity?.deadline ?? null),
     apply_url: opportunity?.apply_url ?? '',
     cover_image: opportunity?.cover_image ?? null,
@@ -87,25 +88,32 @@ export function OpportunityForm({ opportunity }: { opportunity?: Opportunity }) 
       const response = await fetch('/api/opportunities/extract', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, url: sourceUrl }) })
       const result = await response.json()
       if (!response.ok) throw new Error(result.error || 'Could not extract details')
-      setForm((f) => ({ ...f, title: result.title || f.title, slug: !slugTouched && result.title ? slugify(result.title) : f.slug, category: CATEGORIES.includes(result.category) ? result.category : f.category, organization: result.organization || f.organization, summary: result.summary || f.summary, location: result.location || f.location, deadlineLocal: result.deadline ? toManilaInputValue(result.deadline) : f.deadlineLocal, apply_url: result.apply_url || sourceUrl || f.apply_url, status: 'draft' }))
+      const title = toPlainLine(result.title)
+      setForm((f) => ({ ...f, title: title || f.title, slug: !slugTouched && title ? slugify(title) : f.slug, category: CATEGORIES.includes(result.category) ? result.category : f.category, organization: toPlainLine(result.organization) || f.organization, summary: toPlainText(result.summary) || f.summary, location: toPlainLine(result.location) || f.location, deadlineLocal: result.deadline ? toManilaInputValue(result.deadline) : f.deadlineLocal, apply_url: result.apply_url || sourceUrl || f.apply_url, status: 'draft' }))
       toast.success('Fields filled. Review the details before saving.')
     } catch (error) { toast.error(error instanceof Error ? error.message : 'Could not extract details') } finally { setExtracting(false) }
   }
 
   async function save() {
-    if (!form.title.trim()) return toast.error('Title is required')
-    if (!form.organization.trim()) return toast.error('Organizing institution is required')
+    // Pasted posts often carry bold/italic "fonts", fake underlines, or markdown. Save regular text.
+    const title = toPlainLine(form.title)
+    const organization = toPlainLine(form.organization)
+    const summary = toPlainText(form.summary)
+    const location = toPlainLine(form.location)
+    setForm((f) => ({ ...f, title, organization, summary, location }))
+    if (!title) return toast.error('Title is required')
+    if (!organization) return toast.error('Organizing institution is required')
     const deadline = fromManilaInputValue(form.deadlineLocal)
     if (!deadline) return toast.error('Application deadline is required')
     if (form.apply_url && !/^https?:\/\//i.test(form.apply_url)) return toast.error('Application link must start with https://')
 
     const payload = {
-      title: form.title.trim(),
-      slug: form.slug.trim() || slugify(form.title),
+      title,
+      slug: form.slug.trim() || slugify(title),
       category: form.category,
-      organization: form.organization.trim(),
-      summary: form.summary.trim() || null,
-      location: form.location.trim() || null,
+      organization,
+      summary: summary || null,
+      location: location || null,
       deadline,
       apply_url: form.apply_url.trim() || null,
       cover_image: form.cover_image,
