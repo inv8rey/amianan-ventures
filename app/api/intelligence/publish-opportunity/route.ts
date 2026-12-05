@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { getSessionRole } from '@/lib/admin-auth'
 import { createServiceClient } from '@/lib/supabase/service'
 import { toPlainLine, toPlainText } from '@/lib/plain-text'
+import { OPPORTUNITY_WINDOW_DAYS, isWithinOpportunityWindow } from '@/lib/intelligence-window'
 import type { OpportunityCategory } from '@/types/opportunities'
 
 const categories = new Set<OpportunityCategory>(['funding-grants','competition','program-incubation','events','partnerships','jobs-fellowships'])
@@ -24,6 +25,7 @@ export async function POST(request: Request) {
   let source: URL
   try { source = new URL(item.source_url) } catch { return NextResponse.json({ error: 'A valid official source link is required.' }, { status: 422 }) }
   if (!tags.includes('opportunity-candidate') || !categories.has(category)) return NextResponse.json({ error: 'This finding is not classified as a publishable opportunity. Verify it as an open call first.' }, { status: 422 })
+  if (!isWithinOpportunityWindow(item)) return NextResponse.json({ error: `Only findings from the last ${OPPORTUNITY_WINDOW_DAYS} days can be published as opportunities.` }, { status: 422 })
   if (!deadline || Number.isNaN(deadline.getTime()) || deadline.getTime() <= Date.now()) return NextResponse.json({ error: 'A verified future deadline is required. This finding cannot be published as open.' }, { status: 422 })
   const title = toPlainLine(item.title), organization = toPlainLine(item.organization)
   if (!title || !organization) return NextResponse.json({ error: 'A title and organizing institution are required.' }, { status: 422 })
