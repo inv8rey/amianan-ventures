@@ -166,6 +166,12 @@ export function Footer() {
             <span className="text-xs text-zinc-600">
               © {new Date().getFullYear()} Amianan Ventures. All rights reserved.
             </span>
+            <a
+              href={`${MAIN_SITE_URL.replace(/\/$/, '')}/privacy/`}
+              className="text-xs text-zinc-500 hover:text-[#befc65] transition-colors"
+            >
+              Privacy Notice
+            </a>
           </div>
         </div>
       </div>
