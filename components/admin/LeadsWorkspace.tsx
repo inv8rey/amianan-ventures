@@ -7,7 +7,7 @@ import { Download, ExternalLink, Loader2, Mail, MapPin, Phone, Search, Star } fr
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { LEAD_STATUSES, LEAD_STATUS_LABELS, type LeadStatus } from '@/lib/leads'
-import type { LeadFilters } from '@/lib/lead-filters'
+import { ADDED_OPTIONS, leadFilterParams, type LeadFilters } from '@/lib/lead-filters'
 
 export type LeadRow = {
   id: string
@@ -26,6 +26,7 @@ export type LeadRow = {
   status: LeadStatus
   notes: string | null
   source: 'osm' | 'google_maps'
+  created_at: string
 }
 
 type Props = {
@@ -79,19 +80,12 @@ export function LeadsWorkspace({ leads, total, pageSize, setupError, statusCount
   }
 
   // ── Filters live in the URL so the list and CSV export match ─
-  function setFilter(key: string, value: string | null) {
-    const sp = new URLSearchParams()
-    const current: Record<string, string | undefined> = {
-      status: filters.status, area: filters.area, source: filters.source, phone: filters.phone ? '1' : undefined, email: filters.email ? '1' : undefined, q: filters.q,
-    }
-    current[key] = value ?? undefined
-    for (const [k, v] of Object.entries(current)) if (v) sp.set(k, v)
+  function setFilter(key: keyof LeadFilters, value: string | null) {
+    const next = { ...filters, [key]: key === 'phone' || key === 'email' ? value === '1' : value ?? undefined } as LeadFilters
+    const sp = leadFilterParams(next)
     startTransition(() => router.push(`${pathname}${sp.size ? `?${sp}` : ''}`))
   }
-  const exportQuery = new URLSearchParams(
-    Object.entries({ status: filters.status, area: filters.area, source: filters.source, phone: filters.phone ? '1' : undefined, email: filters.email ? '1' : undefined, q: filters.q })
-      .filter((e): e is [string, string] => Boolean(e[1])),
-  ).toString()
+  const exportQuery = leadFilterParams(filters).toString()
 
   // ── Row updates ─────────────────────────────────────────────
   const [rows, setRows] = useState(leads)
@@ -211,6 +205,14 @@ export function LeadsWorkspace({ leads, total, pageSize, setupError, statusCount
           <option value="">All areas</option>
           {areas.map(a => <option key={a} value={a}>{a}</option>)}
         </select>
+        <select className={select} value={filters.added ?? ''} onChange={e => setFilter('added', e.target.value || null)}>
+          <option value="">Added any time</option>
+          {Object.entries(ADDED_OPTIONS).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+        </select>
+        <select className={select} value={filters.sort ?? 'score'} onChange={e => setFilter('sort', e.target.value === 'newest' ? 'newest' : null)}>
+          <option value="score">Best score first</option>
+          <option value="newest">Newest first</option>
+        </select>
         <select className={select} value={filters.source ?? ''} onChange={e => setFilter('source', e.target.value || null)}>
           <option value="">Both sources</option>
           <option value="osm">OpenStreetMap</option>
@@ -250,7 +252,7 @@ export function LeadsWorkspace({ leads, total, pageSize, setupError, statusCount
               <tr key={l.id} className="align-top">
                 <td className="px-4 py-3 min-w-[220px]">
                   <div className="font-medium">{l.name}</div>
-                  <div className="text-xs text-muted-foreground">{[l.category, l.area].filter(Boolean).join(' · ')}</div>
+                  <div className="text-xs text-muted-foreground">{[l.category, l.area, `added ${new Date(l.created_at).toLocaleDateString('en-PH', { month: 'short', day: 'numeric' })}`].filter(Boolean).join(' · ')}</div>
                   {l.address && <div className="text-xs text-muted-foreground flex items-start gap-1 mt-0.5"><MapPin className="h-3 w-3 mt-0.5 shrink-0" />{l.address}</div>}
                   {l.rating != null && <div className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5"><Star className="h-3 w-3" />{l.rating} ({l.reviews_count ?? 0} reviews)</div>}
                   {l.earliest_review_at && <div className="text-xs text-muted-foreground mt-0.5">Reviews since {new Date(l.earliest_review_at).toLocaleDateString('en-PH', { month: 'short', year: 'numeric' })}</div>}

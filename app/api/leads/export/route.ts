@@ -10,7 +10,7 @@ export async function GET(request: Request) {
   if (!user || !isAdmin) return new Response('Not authorized', { status: 403 })
   const filters = parseLeadFilters(Object.fromEntries(new URL(request.url).searchParams))
   const query = applyLeadFilters(createServiceClient().from('business_leads').select(COLUMNS.join(',')), filters)
-  const { data, error } = await query.order('score', { ascending: false }).limit(5000)
+  const { data, error } = await query.order(filters.sort === 'newest' ? 'created_at' : 'score', { ascending: false }).limit(5000)
   if (error) return new Response(error.message, { status: 500 })
   const date = new Date().toISOString().slice(0, 10)
   return new Response(toCsv((data ?? []) as unknown as Record<string, unknown>[], COLUMNS), {
