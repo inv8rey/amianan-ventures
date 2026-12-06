@@ -1,5 +1,5 @@
 import { createServiceClient } from '@/lib/supabase/service'
-import { apifyConfigured, APIFY_COST_PER_PLACE, APIFY_MAX_PLACES, LEAD_GROUPS, LEAD_STATUSES } from '@/lib/leads'
+import { apifyConfigured, APIFY_COST_PER_PLACE, APIFY_MAX_PLACES, GOOGLE_MAPS_SUGGESTIONS, LEAD_GROUPS, LEAD_STATUSES } from '@/lib/leads'
 import { applyLeadFilters, parseLeadFilters } from '@/lib/lead-filters'
 import { LeadsWorkspace, type LeadRow } from '@/components/admin/LeadsWorkspace'
 
@@ -33,7 +33,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
       areas={areaNames}
       filters={filters}
       groups={Object.entries(LEAD_GROUPS).map(([key, g]) => ({ key, label: g.label }))}
-      apify={{ ready: apifyConfigured(), max: APIFY_MAX_PLACES, costPerPlace: APIFY_COST_PER_PLACE }}
+      apify={{ ready: apifyConfigured(), max: APIFY_MAX_PLACES, costPerPlace: APIFY_COST_PER_PLACE, suggestions: GOOGLE_MAPS_SUGGESTIONS }}
     />
   )
 }

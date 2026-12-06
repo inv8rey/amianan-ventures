@@ -51,12 +51,28 @@ export const LEAD_GROUPS = {
   lodging: { label: 'Hotels and lodging', osm: ['tourism~"^(hotel|guest_house|hostel|motel|apartment)$"'] },
   trades: { label: 'Trades and workshops', osm: ['craft~"."'] },
   offices: { label: 'Offices and companies', osm: ['office~"^(company|consulting|accountant|lawyer|estate_agent|insurance|architect|it|travel_agent|coworking|advertising_agency|employment_agency)$"'] },
+  agriculture: { label: 'Agriculture', osm: ['shop~"^(agrarian|farm|feed|garden_centre|seeds)$"', 'landuse~"^(farmyard|orchard|greenhouse_horticulture|plant_nursery|aquaculture)$"', 'place~"^(farm)$"', 'craft~"^(beekeeper|agricultural_engines)$"', 'office~"^(cooperative|agriculture)$"'] },
+  events: { label: 'Events', osm: ['amenity~"^(events_venue|conference_centre|exhibition_centre)$"', 'craft~"^(caterer|photographer|dj|florist)$"', 'shop~"^(party|wedding|bridal|photo_studio)$"', 'office~"^(event_management|wedding_planner)$"'] },
+  construction: { label: 'Construction', osm: ['shop~"^(hardware|doityourself|trade|paint|tiles|building_materials|glaziery|plumbing|electrical|bathroom_furnishing|kitchen|flooring|doors|windows)$"', 'craft~"^(builder|carpenter|electrician|plumber|roofer|tiler|stonemason|metal_construction|welder|painter|plasterer|glaziery|hvac|window_construction|insulation|floorer)$"', 'office~"^(architect|engineer|construction_company|surveyor)$"'] },
+  tourism: { label: 'Tourism', osm: ['tourism~"^(attraction|museum|gallery|theme_park|camp_site|caravan_site|zoo|aquarium|guest_house|hostel)$"', 'shop~"^(travel_agency|souvenir)$"', 'office~"^(travel_agent|guide|tourism)$"', 'leisure~"^(resort|water_park|horse_riding)$"'] },
+  fashion: { label: 'Fashion', osm: ['shop~"^(clothes|shoes|boutique|fashion|fashion_accessories|bag|jewelry|tailor|fabric|watches|sewing|cosmetics|perfumery|leather)$"', 'craft~"^(tailor|dressmaker|shoemaker|jeweller|handicraft|sewing|weaver|embroiderer)$"'] },
 } as const
 export type LeadGroup = keyof typeof LEAD_GROUPS
 
+/** Suggested Google Maps searches, by industry. */
+export const GOOGLE_MAPS_SUGGESTIONS: { industry: string; terms: string[] }[] = [
+  { industry: 'Agriculture', terms: ['farm', 'agricultural supply', 'plant nursery', 'poultry farm', 'coffee farm', 'farmers cooperative'] },
+  { industry: 'Events', terms: ['events venue', 'event planner', 'wedding planner', 'catering', 'photographer', 'florist', 'lights and sounds rental'] },
+  { industry: 'Construction', terms: ['construction company', 'hardware store', 'contractor', 'architect', 'construction supply', 'welding shop'] },
+  { industry: 'Tourism', terms: ['tour operator', 'travel agency', 'resort', 'tourist attraction', 'souvenir shop', 'homestay'] },
+  { industry: 'Fashion', terms: ['clothing store', 'boutique', 'tailor', 'dress shop', 'ukay ukay', 'shoe store'] },
+  { industry: 'Food', terms: ['cafe', 'restaurant', 'bakery', 'food stall'] },
+  { industry: 'Services', terms: ['salon', 'spa', 'laundry shop', 'printing shop', 'auto repair'] },
+]
+
 const USER_AGENT = 'AmiananLeads/1.0'
 // Public Overpass servers are often at capacity, so try the main one, then a mirror, with a pause between
-const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://overpass-api.de/api/interpreter']
+const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter', 'https://overpass-api.de/api/interpreter']
 
 async function overpass(query: string): Promise<OsmElement[]> {
   let busy = false
@@ -111,7 +127,9 @@ const cleanEmail = (v: unknown): string | null => {
   return s && /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/.test(s) ? s : null
 }
 
-const humanize = (v: string | undefined) => (v ? v.replace(/_/g, ' ').replace(/^./, c => c.toUpperCase()) : null)
+// OpenStreetMap category names that read oddly on their own
+const CATEGORY_NAMES: Record<string, string> = { trade: 'Building supply', doityourself: 'Hardware', agrarian: 'Agricultural supply', farmyard: 'Farm', fast_food: 'Fast food' }
+const humanize = (v: string | undefined) => (v ? CATEGORY_NAMES[v] ?? v.replace(/_/g, ' ').replace(/^./, c => c.toUpperCase()) : null)
 
 // ---------------------------------------------------------------------------
 // OpenStreetMap
@@ -158,7 +176,7 @@ export async function searchOpenStreetMap(areaQuery: string, groups: LeadGroup[]
       source: 'osm' as const,
       source_id: `osm:${el.type}/${el.id}`,
       name,
-      category: humanize(t.shop || t.amenity || t.craft || t.office || t.tourism || t.healthcare || t.leisure),
+      category: humanize(t.shop || t.amenity || t.craft || t.office || t.tourism || t.healthcare || t.leisure || t.landuse || t.place),
       address,
       area: area.label,
       phone,

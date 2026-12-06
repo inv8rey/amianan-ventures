@@ -36,7 +36,7 @@ type Props = {
   areas: string[]
   filters: LeadFilters
   groups: { key: string; label: string }[]
-  apify: { ready: boolean; max: number; costPerPlace: number }
+  apify: { ready: boolean; max: number; costPerPlace: number; suggestions: { industry: string; terms: string[] }[] }
 }
 
 const select = 'h-9 rounded-md border border-input bg-transparent px-2 text-sm'
@@ -137,7 +137,10 @@ export function LeadsWorkspace({ leads, total, pageSize, setupError, statusCount
             <>
               <label className="text-xs font-medium space-y-1">
                 <span>Search for</span>
-                <Input value={term} onChange={e => setTerm(e.target.value)} placeholder="cafe, salon, hardware..." className="w-56" />
+                <Input value={term} onChange={e => setTerm(e.target.value)} placeholder="cafe, salon, hardware..." className="w-56" list="gmaps-terms" />
+                <datalist id="gmaps-terms">
+                  {apify.suggestions.flatMap(s => s.terms.map(t => <option key={`${s.industry}-${t}`} value={t}>{s.industry}</option>))}
+                </datalist>
               </label>
               <label className="text-xs font-medium space-y-1">
                 <span>Max places</span>
@@ -162,11 +165,22 @@ export function LeadsWorkspace({ leads, total, pageSize, setupError, statusCount
             ))}
           </div>
         ) : (
+          <>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-xs text-muted-foreground mr-1">Quick picks:</span>
+            {apify.suggestions.map(s => (
+              <button key={s.industry} type="button" onClick={() => setTerm(s.terms[0])}
+                className={`rounded-full border px-2.5 py-0.5 text-xs ${s.terms.includes(term) ? 'border-foreground' : 'border-border text-muted-foreground hover:text-foreground'}`}>
+                {s.industry}
+              </button>
+            ))}
+          </div>
           <p className="text-xs text-muted-foreground">
             {apify.ready
               ? `Up to about US$${estimate} of Apify credit for ${maxPlaces} places. Only places without a website are fetched. Takes 1 to 4 minutes.`
               : 'Add APIFY_TOKEN in Vercel (Settings, Environment Variables) to search Google Maps.'}
           </p>
+          </>
         )}
         {source === 'osm' && <p className="text-xs text-muted-foreground">Free. OpenStreetMap misses many small businesses, and a missing website there may just be unlisted, so check before reaching out.</p>}
       </form>
