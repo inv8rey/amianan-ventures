@@ -14,6 +14,7 @@ type Fbq = ((...args: unknown[]) => void) & {
   loaded: boolean
   version: string
   disablePushState?: boolean
+  allowDuplicatePageViews?: boolean
 }
 
 function loadPixel(): Fbq {
@@ -29,6 +30,8 @@ function loadPixel(): Fbq {
   fbq.queue = []
   // Page views are sent from here, so the pixel does not also count route changes itself
   fbq.disablePushState = true
+  // Without this the pixel ignores every PageView after the first
+  fbq.allowDuplicatePageViews = true
   w.fbq = fbq
   w._fbq ??= fbq
   const script = document.createElement('script')
