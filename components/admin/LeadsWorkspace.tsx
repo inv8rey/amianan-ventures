@@ -81,7 +81,7 @@ export function LeadsWorkspace({ leads, total, pageSize, setupError, statusCount
 
   // ── Filters live in the URL so the list and CSV export match ─
   function setFilter(key: keyof LeadFilters, value: string | null) {
-    const next = { ...filters, [key]: key === 'phone' || key === 'email' ? value === '1' : value ?? undefined } as LeadFilters
+    const next = { ...filters, [key]: key === 'phone' || key === 'email' || key === 'facebook' ? value === '1' : value ?? undefined } as LeadFilters
     const sp = leadFilterParams(next)
     startTransition(() => router.push(`${pathname}${sp.size ? `?${sp}` : ''}`))
   }
@@ -223,6 +223,9 @@ export function LeadsWorkspace({ leads, total, pageSize, setupError, statusCount
         </label>
         <label className="flex items-center gap-1.5 text-xs">
           <input type="checkbox" checked={Boolean(filters.email)} onChange={e => setFilter('email', e.target.checked ? '1' : null)} /> Has email
+        </label>
+        <label className="flex items-center gap-1.5 text-xs">
+          <input type="checkbox" checked={Boolean(filters.facebook)} onChange={e => setFilter('facebook', e.target.checked ? '1' : null)} /> Has Facebook
         </label>
         <Input defaultValue={filters.q ?? ''} placeholder="Search names" className="w-48 h-9"
           onKeyDown={e => { if (e.key === 'Enter') setFilter('q', (e.target as HTMLInputElement).value.trim() || null) }} />

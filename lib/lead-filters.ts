@@ -10,6 +10,7 @@ export type LeadFilters = {
   source?: 'osm' | 'google_maps'
   phone?: boolean
   email?: boolean
+  facebook?: boolean
   q?: string
   added?: AddedWindow
   sort?: LeadSort
@@ -29,7 +30,7 @@ export function leadFilterParams(f: LeadFilters): URLSearchParams {
   const sp = new URLSearchParams()
   const entries: [string, string | undefined][] = [
     ['status', f.status], ['area', f.area], ['source', f.source], ['phone', f.phone ? '1' : undefined],
-    ['email', f.email ? '1' : undefined], ['q', f.q], ['added', f.added], ['sort', f.sort === 'newest' ? 'newest' : undefined],
+    ['email', f.email ? '1' : undefined], ['facebook', f.facebook ? '1' : undefined], ['q', f.q], ['added', f.added], ['sort', f.sort === 'newest' ? 'newest' : undefined],
   ]
   for (const [k, v] of entries) if (v) sp.set(k, v)
   return sp
@@ -46,6 +47,7 @@ export function parseLeadFilters(sp: Record<string, string | string[] | undefine
     source: source === 'osm' || source === 'google_maps' ? source : undefined,
     phone: one('phone') === '1',
     email: one('email') === '1',
+    facebook: one('facebook') === '1',
     q: one('q')?.trim().replace(/[%,()*\\]/g, ' ').slice(0, 80) || undefined,
     added: (one('added') ?? '') in ADDED_OPTIONS ? (one('added') as AddedWindow) : undefined,
     sort: one('sort') === 'newest' ? 'newest' : 'score',
@@ -61,6 +63,7 @@ export function applyLeadFilters<T extends { eq: any; ilike: any; not: any; neq:
   if (f.source) q = q.eq('source', f.source)
   if (f.phone) q = q.not('phone', 'is', null)
   if (f.email) q = q.not('email', 'is', null)
+  if (f.facebook) q = q.not('facebook', 'is', null)
   if (f.q) q = q.ilike('name', `%${f.q}%`)
   if (f.added) q = q.gte('created_at', addedSince(f.added))
   return q
