@@ -21,6 +21,7 @@ export type LeadRow = {
   maps_url: string | null
   rating: number | null
   reviews_count: number | null
+  earliest_review_at: string | null
   score: number
   status: LeadStatus
   notes: string | null
@@ -36,12 +37,13 @@ type Props = {
   areas: string[]
   filters: LeadFilters
   groups: { key: string; label: string }[]
-  apify: { ready: boolean; max: number; costPerPlace: number; suggestions: { industry: string; terms: string[] }[] }
+  apify: { ready: boolean; max: number; costPerPlace: number; suggestions: { industry: string; terms: string[] }[]; ageCheck: { years: number; maxReviews: number; costPerPlace: number; costPerReview: number } }
 }
 
 const select = 'h-9 rounded-md border border-input bg-transparent px-2 text-sm'
 
 export function LeadsWorkspace({ leads, total, pageSize, setupError, statusCounts, areas, filters, groups, apify }: Props) {
+  const { ageCheck } = apify
   const router = useRouter()
   const pathname = usePathname()
   const [, startTransition] = useTransition()
@@ -52,6 +54,7 @@ export function LeadsWorkspace({ leads, total, pageSize, setupError, statusCount
   const [picked, setPicked] = useState<string[]>(groups.map(g => g.key))
   const [term, setTerm] = useState('')
   const [maxPlaces, setMaxPlaces] = useState(50)
+  const [skipOlder, setSkipOlder] = useState(false)
   const [busy, setBusy] = useState(false)
 
   async function runSearch(e: React.FormEvent) {
@@ -61,11 +64,12 @@ export function LeadsWorkspace({ leads, total, pageSize, setupError, statusCount
       const res = await fetch('/api/leads/search', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ source, area, groups: picked, searchTerm: term, maxPlaces }),
+        body: JSON.stringify({ source, area, groups: picked, searchTerm: term, maxPlaces, skipOlder }),
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(data.error || 'Search failed')
-      toast.success(`${data.area}: ${data.withoutWebsite} of ${data.found} have no website. ${data.added} new, ${data.alreadySaved} already saved.`)
+      const older = data.skippedOlder ? ` Skipped ${data.skippedOlder} open ${ageCheck.years}+ years.` : ''
+      toast.success(`${data.area}: ${data.withoutWebsite} of ${data.found} have no website. ${data.added} new, ${data.alreadySaved} already saved.${older}`)
       startTransition(() => router.refresh())
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Search failed')
@@ -105,6 +109,9 @@ export function LeadsWorkspace({ leads, total, pageSize, setupError, statusCount
   }
 
   const estimate = (maxPlaces * apify.costPerPlace).toFixed(2)
+  // With the age check: a place detail page, plus up to maxReviews recent reviews (most small businesses have far fewer)
+  const ageLow = (maxPlaces * (apify.costPerPlace + ageCheck.costPerPlace + 10 * ageCheck.costPerReview)).toFixed(2)
+  const ageHigh = (maxPlaces * (apify.costPerPlace + ageCheck.costPerPlace + ageCheck.maxReviews * ageCheck.costPerReview)).toFixed(2)
 
   return (
     <div>
@@ -166,6 +173,13 @@ export function LeadsWorkspace({ leads, total, pageSize, setupError, statusCount
           </div>
         ) : (
           <>
+          <label className="flex items-start gap-1.5 text-xs">
+            <input type="checkbox" className="mt-0.5" checked={skipOlder} onChange={e => setSkipOlder(e.target.checked)} />
+            <span>
+              Skip businesses open {ageCheck.years}+ years
+              <span className="block text-muted-foreground">Uses Google review dates: a place with reviews older than {ageCheck.years} years is left out. Places with no reviews are kept. Costs more per place.</span>
+            </span>
+          </label>
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-xs text-muted-foreground mr-1">Quick picks:</span>
             {apify.suggestions.map(s => (
@@ -177,7 +191,9 @@ export function LeadsWorkspace({ leads, total, pageSize, setupError, statusCount
           </div>
           <p className="text-xs text-muted-foreground">
             {apify.ready
-              ? `Up to about US$${estimate} of Apify credit for ${maxPlaces} places. Only places without a website are fetched. Takes 1 to 4 minutes.`
+              ? skipOlder
+                ? `About US$${ageLow} to US$${ageHigh} of Apify credit for ${maxPlaces} places, depending on how many reviews they have. Takes 2 to 5 minutes.`
+                : `Up to about US$${estimate} of Apify credit for ${maxPlaces} places. Only places without a website are fetched. Takes 1 to 4 minutes.`
               : 'Add APIFY_TOKEN in Vercel (Settings, Environment Variables) to search Google Maps.'}
           </p>
           </>
@@ -237,6 +253,7 @@ export function LeadsWorkspace({ leads, total, pageSize, setupError, statusCount
                   <div className="text-xs text-muted-foreground">{[l.category, l.area].filter(Boolean).join(' · ')}</div>
                   {l.address && <div className="text-xs text-muted-foreground flex items-start gap-1 mt-0.5"><MapPin className="h-3 w-3 mt-0.5 shrink-0" />{l.address}</div>}
                   {l.rating != null && <div className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5"><Star className="h-3 w-3" />{l.rating} ({l.reviews_count ?? 0} reviews)</div>}
+                  {l.earliest_review_at && <div className="text-xs text-muted-foreground mt-0.5">Reviews since {new Date(l.earliest_review_at).toLocaleDateString('en-PH', { month: 'short', year: 'numeric' })}</div>}
                 </td>
                 <td className="px-4 py-3 text-xs space-y-1 min-w-[160px]">
                   {l.phone ? <a href={`tel:${l.phone.replace(/[^\d+]/g, '')}`} className="flex items-center gap-1 hover:underline"><Phone className="h-3 w-3" />{l.phone}</a> : <span className="text-muted-foreground">No phone listed</span>}

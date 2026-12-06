@@ -9,12 +9,12 @@ export async function POST(request: Request) {
   const { user, isAdmin } = await getSessionRole()
   if (!user || !isAdmin) return NextResponse.json({ error: 'Not authorized' }, { status: 403 })
 
-  let body: { source?: unknown; area?: unknown; groups?: unknown; searchTerm?: unknown; maxPlaces?: unknown }
+  let body: { source?: unknown; area?: unknown; groups?: unknown; searchTerm?: unknown; maxPlaces?: unknown; skipOlder?: unknown }
   try { body = await request.json() } catch { return NextResponse.json({ error: 'Invalid request' }, { status: 400 }) }
   const area = typeof body.area === 'string' ? body.area.trim().slice(0, 120) : ''
   if (!area) return NextResponse.json({ error: 'Enter an area, such as Baguio or La Trinidad, Benguet.' }, { status: 400 })
 
-  let result: { area: string; leads: LeadInput[]; found: number }
+  let result: { area: string; leads: LeadInput[]; found: number; skippedOlder?: number }
   try {
     if (body.source === 'osm') {
       const groups = Array.isArray(body.groups) ? body.groups.filter((g): g is LeadGroup => typeof g === 'string' && g in LEAD_GROUPS) : []
@@ -24,7 +24,7 @@ export async function POST(request: Request) {
       const term = typeof body.searchTerm === 'string' ? body.searchTerm.trim().slice(0, 80) : ''
       if (!term) return NextResponse.json({ error: 'Enter what to search for, such as cafe or salon.' }, { status: 400 })
       const max = typeof body.maxPlaces === 'number' && Number.isFinite(body.maxPlaces) ? body.maxPlaces : 50
-      result = await searchGoogleMaps(term, area, Math.min(max, APIFY_MAX_PLACES))
+      result = await searchGoogleMaps(term, area, Math.min(max, APIFY_MAX_PLACES), body.skipOlder === true)
     } else {
       return NextResponse.json({ error: 'Unknown source' }, { status: 400 })
     }
@@ -61,5 +61,6 @@ export async function POST(request: Request) {
     withoutWebsite: leads.length,
     added: fresh.length,
     alreadySaved: leads.length - fresh.length,
+    skippedOlder: result.skippedOlder ?? 0,
   })
 }

@@ -3,7 +3,7 @@ import { createServiceClient } from '@/lib/supabase/service'
 import { toCsv } from '@/lib/leads'
 import { applyLeadFilters, parseLeadFilters } from '@/lib/lead-filters'
 
-const COLUMNS = ['name', 'category', 'phone', 'email', 'facebook', 'address', 'area', 'rating', 'reviews_count', 'score', 'status', 'notes', 'source', 'maps_url', 'created_at']
+const COLUMNS = ['name', 'category', 'phone', 'email', 'facebook', 'address', 'area', 'rating', 'reviews_count', 'earliest_review_at', 'score', 'status', 'notes', 'source', 'maps_url', 'created_at']
 
 export async function GET(request: Request) {
   const { user, isAdmin } = await getSessionRole()

@@ -1,5 +1,5 @@
 import { createServiceClient } from '@/lib/supabase/service'
-import { apifyConfigured, APIFY_COST_PER_PLACE, APIFY_MAX_PLACES, GOOGLE_MAPS_SUGGESTIONS, LEAD_GROUPS, LEAD_STATUSES } from '@/lib/leads'
+import { AGE_CHECK, apifyConfigured, APIFY_COST_PER_PLACE, APIFY_MAX_PLACES, GOOGLE_MAPS_SUGGESTIONS, LEAD_GROUPS, LEAD_STATUSES } from '@/lib/leads'
 import { applyLeadFilters, parseLeadFilters } from '@/lib/lead-filters'
 import { LeadsWorkspace, type LeadRow } from '@/components/admin/LeadsWorkspace'
 
@@ -13,7 +13,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
 
   const [list, areas, ...counts] = await Promise.all([
     applyLeadFilters(
-      supabase.from('business_leads').select('id,name,category,address,area,phone,email,facebook,maps_url,rating,reviews_count,score,status,notes,source', { count: 'exact' }),
+      supabase.from('business_leads').select('id,name,category,address,area,phone,email,facebook,maps_url,rating,reviews_count,earliest_review_at,score,status,notes,source', { count: 'exact' }),
       filters,
     ).order('score', { ascending: false }).order('created_at', { ascending: false }).limit(PAGE_SIZE),
     supabase.from('business_leads').select('area').limit(5000),
@@ -33,7 +33,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
       areas={areaNames}
       filters={filters}
       groups={Object.entries(LEAD_GROUPS).map(([key, g]) => ({ key, label: g.label }))}
-      apify={{ ready: apifyConfigured(), max: APIFY_MAX_PLACES, costPerPlace: APIFY_COST_PER_PLACE, suggestions: GOOGLE_MAPS_SUGGESTIONS }}
+      apify={{ ready: apifyConfigured(), max: APIFY_MAX_PLACES, costPerPlace: APIFY_COST_PER_PLACE, suggestions: GOOGLE_MAPS_SUGGESTIONS, ageCheck: AGE_CHECK }}
     />
   )
 }

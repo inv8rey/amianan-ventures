@@ -28,6 +28,7 @@ export type LeadInput = {
   longitude: number | null
   rating: number | null
   reviews_count: number | null
+  earliest_review_at: string | null
   score: number
 }
 
@@ -189,6 +190,7 @@ export async function searchOpenStreetMap(areaQuery: string, groups: LeadGroup[]
       longitude: lon,
       rating: null,
       reviews_count: null,
+      earliest_review_at: null,
     }
     leads.push({ ...lead, score: scoreLead(lead) })
   }
@@ -201,6 +203,14 @@ export async function searchOpenStreetMap(areaQuery: string, groups: LeadGroup[]
 
 export const APIFY_MAX_PLACES = 200
 export const APIFY_COST_PER_PLACE = 0.005 // place + "without website" filter, Apify free tier (US$)
+
+/** Skipping older businesses reads each place's recent Google reviews, which costs more. */
+export const AGE_CHECK = {
+  years: 4,
+  maxReviews: 60, // reviews read per place at most; busier places are kept, since their age can't be told
+  costPerPlace: 0.002, // place detail page
+  costPerReview: 0.0005,
+}
 
 type ApifyPlace = {
   title?: string
@@ -216,13 +226,28 @@ type ApifyPlace = {
   permanentlyClosed?: boolean
   temporarilyClosed?: boolean
   location?: { lat?: number; lng?: number }
+  reviews?: { publishedAtDate?: string }[]
 }
 
 export function apifyConfigured() {
   return Boolean(process.env.APIFY_TOKEN)
 }
 
-export async function searchGoogleMaps(searchTerm: string, location: string, maxPlaces: number): Promise<{ area: string; leads: LeadInput[]; found: number }> {
+/**
+ * How old a place looks from its Google reviews, read only for the last AGE_CHECK.years.
+ * If Google counts clearly more reviews than were posted in that window, some are older,
+ * so the business has been around longer. A small gap is allowed for reviews Google hides.
+ */
+function reviewAge(p: ApifyPlace): { older: boolean; earliest: string | null } {
+  const recent = (p.reviews ?? []).map(r => Date.parse(r.publishedAtDate ?? '')).filter(Number.isFinite)
+  const total = p.reviewsCount ?? 0
+  if (recent.length >= AGE_CHECK.maxReviews) return { older: false, earliest: null } // too busy to tell
+  const older = total - recent.length > Math.max(2, Math.ceil(total * 0.1))
+  const earliest = !older && recent.length ? new Date(Math.min(...recent)).toISOString() : null
+  return { older, earliest }
+}
+
+export async function searchGoogleMaps(searchTerm: string, location: string, maxPlaces: number, skipOlder = false): Promise<{ area: string; leads: LeadInput[]; found: number; skippedOlder: number }> {
   const token = process.env.APIFY_TOKEN
   if (!token) throw new Error('Add APIFY_TOKEN in Vercel to search Google Maps.')
   const max = Math.max(1, Math.min(APIFY_MAX_PLACES, Math.round(maxPlaces)))
@@ -237,9 +262,11 @@ export async function searchGoogleMaps(searchTerm: string, location: string, max
       website: 'withoutWebsite',
       scrapePlaceDetailPage: false,
       scrapeContacts: false,
-      maxReviews: 0,
       maxImages: 0,
       scrapeReviewsPersonalData: false,
+      ...(skipOlder
+        ? { maxReviews: AGE_CHECK.maxReviews, reviewsStartDate: `${AGE_CHECK.years} years`, reviewsSort: 'newest', reviewsOrigin: 'google' }
+        : { maxReviews: 0 }),
     }),
     cache: 'no-store',
   })
@@ -250,9 +277,12 @@ export async function searchGoogleMaps(searchTerm: string, location: string, max
   const places = (await res.json()) as ApifyPlace[]
 
   const leads: LeadInput[] = []
+  let skippedOlder = 0
   for (const p of places) {
     const name = clean(p.title, 200)
     if (!name || !p.placeId || p.permanentlyClosed || CHAIN.test(` ${name} `)) continue
+    const age = skipOlder ? reviewAge(p) : { older: false, earliest: null }
+    if (age.older) { skippedOlder++; continue }
     const website = clean(p.website)
     const lead = {
       source: 'google_maps' as const,
@@ -271,10 +301,11 @@ export async function searchGoogleMaps(searchTerm: string, location: string, max
       longitude: p.location?.lng ?? null,
       rating: typeof p.totalScore === 'number' ? Math.round(p.totalScore * 10) / 10 : null,
       reviews_count: typeof p.reviewsCount === 'number' ? p.reviewsCount : null,
+      earliest_review_at: age.earliest,
     }
     leads.push({ ...lead, score: scoreLead(lead) })
   }
-  return { area: location, leads, found: places.length }
+  return { area: location, leads, found: places.length, skippedOlder }
 }
 
 // ---------------------------------------------------------------------------
