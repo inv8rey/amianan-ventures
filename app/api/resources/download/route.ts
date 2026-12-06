@@ -29,7 +29,7 @@ export async function POST(req: Request) {
   if (isRateLimited(req, 'resource-download', 10, 10 * 60_000)) {
     return NextResponse.json({ error: 'Too many requests. Please wait a minute and try again.' }, { status: 429, headers: cors(req) })
   }
-  const { resourceId, email } = await req.json().catch(() => ({}))
+  const { resourceId, email, subscribe } = await req.json().catch(() => ({}))
 
   if (typeof resourceId !== 'string' || !UUID_RE.test(resourceId) || typeof email !== 'string' || email.length > 254 || !EMAIL_RE.test(email.trim())) {
     return NextResponse.json({ error: 'A valid email is required' }, { status: 400, headers: cors(req) })
@@ -53,9 +53,12 @@ export async function POST(req: Request) {
     .from('founder_resources')
     .update({ download_count: resource.download_count + 1 })
     .eq('id', resourceId)
-  await supabase
-    .from('newsletter_subscribers')
-    .insert({ email: cleanEmail, source: 'resource_download' })
+  // The newsletter is opt-in: only when the visitor ticked the box
+  if (subscribe === true) {
+    await supabase
+      .from('newsletter_subscribers')
+      .insert({ email: cleanEmail, source: 'resource_download' })
+  }
 
   return NextResponse.json({ file_url: resource.file_url }, { headers: cors(req) })
 }
