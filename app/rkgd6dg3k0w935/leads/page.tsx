@@ -13,7 +13,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
 
   const [list, areas, ...counts] = await Promise.all([
     applyLeadFilters(
-      supabase.from('business_leads').select('id,name,category,address,area,phone,facebook,maps_url,rating,reviews_count,score,status,notes,source', { count: 'exact' }),
+      supabase.from('business_leads').select('id,name,category,address,area,phone,email,facebook,maps_url,rating,reviews_count,score,status,notes,source', { count: 'exact' }),
       filters,
     ).order('score', { ascending: false }).order('created_at', { ascending: false }).limit(PAGE_SIZE),
     supabase.from('business_leads').select('area').limit(5000),

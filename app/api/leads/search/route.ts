@@ -45,6 +45,11 @@ export async function POST(request: Request) {
     data?.forEach(r => existing.add(r.source_id))
   }
   const fresh = leads.filter(l => !existing.has(l.source_id))
+  // Leads saved before: add an email the listing now has, without touching status or notes
+  for (const l of leads) {
+    if (!existing.has(l.source_id) || !l.email) continue
+    await supabase.from('business_leads').update({ email: l.email, score: l.score }).eq('source_id', l.source_id).is('email', null)
+  }
   for (let i = 0; i < fresh.length; i += 500) {
     const { error } = await supabase.from('business_leads').upsert(fresh.slice(i, i + 500), { onConflict: 'source_id', ignoreDuplicates: true })
     if (error) return NextResponse.json({ error: error.message }, { status: 500 })

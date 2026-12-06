@@ -3,7 +3,7 @@
 import { useState, useTransition } from 'react'
 import { useRouter, usePathname } from 'next/navigation'
 import { toast } from 'sonner'
-import { Download, ExternalLink, Loader2, MapPin, Phone, Search, Star } from 'lucide-react'
+import { Download, ExternalLink, Loader2, Mail, MapPin, Phone, Search, Star } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { LEAD_STATUSES, LEAD_STATUS_LABELS, type LeadStatus } from '@/lib/leads'
@@ -16,6 +16,7 @@ export type LeadRow = {
   address: string | null
   area: string | null
   phone: string | null
+  email: string | null
   facebook: string | null
   maps_url: string | null
   rating: number | null
@@ -77,14 +78,14 @@ export function LeadsWorkspace({ leads, total, pageSize, setupError, statusCount
   function setFilter(key: string, value: string | null) {
     const sp = new URLSearchParams()
     const current: Record<string, string | undefined> = {
-      status: filters.status, area: filters.area, source: filters.source, phone: filters.phone ? '1' : undefined, q: filters.q,
+      status: filters.status, area: filters.area, source: filters.source, phone: filters.phone ? '1' : undefined, email: filters.email ? '1' : undefined, q: filters.q,
     }
     current[key] = value ?? undefined
     for (const [k, v] of Object.entries(current)) if (v) sp.set(k, v)
     startTransition(() => router.push(`${pathname}${sp.size ? `?${sp}` : ''}`))
   }
   const exportQuery = new URLSearchParams(
-    Object.entries({ status: filters.status, area: filters.area, source: filters.source, phone: filters.phone ? '1' : undefined, q: filters.q })
+    Object.entries({ status: filters.status, area: filters.area, source: filters.source, phone: filters.phone ? '1' : undefined, email: filters.email ? '1' : undefined, q: filters.q })
       .filter((e): e is [string, string] => Boolean(e[1])),
   ).toString()
 
@@ -188,6 +189,9 @@ export function LeadsWorkspace({ leads, total, pageSize, setupError, statusCount
         <label className="flex items-center gap-1.5 text-xs">
           <input type="checkbox" checked={Boolean(filters.phone)} onChange={e => setFilter('phone', e.target.checked ? '1' : null)} /> Has phone
         </label>
+        <label className="flex items-center gap-1.5 text-xs">
+          <input type="checkbox" checked={Boolean(filters.email)} onChange={e => setFilter('email', e.target.checked ? '1' : null)} /> Has email
+        </label>
         <Input defaultValue={filters.q ?? ''} placeholder="Search names" className="w-48 h-9"
           onKeyDown={e => { if (e.key === 'Enter') setFilter('q', (e.target as HTMLInputElement).value.trim() || null) }} />
         <a href={`/api/leads/export${exportQuery ? `?${exportQuery}` : ''}`} className="ml-auto inline-flex items-center gap-1.5 rounded-md border border-border px-3 h-9 text-sm hover:bg-muted/50">
@@ -222,6 +226,7 @@ export function LeadsWorkspace({ leads, total, pageSize, setupError, statusCount
                 </td>
                 <td className="px-4 py-3 text-xs space-y-1 min-w-[160px]">
                   {l.phone ? <a href={`tel:${l.phone.replace(/[^\d+]/g, '')}`} className="flex items-center gap-1 hover:underline"><Phone className="h-3 w-3" />{l.phone}</a> : <span className="text-muted-foreground">No phone listed</span>}
+                  {l.email && <a href={`mailto:${l.email}`} className="flex items-center gap-1 hover:underline break-all"><Mail className="h-3 w-3 shrink-0" />{l.email}</a>}
                   {l.facebook && <a href={l.facebook.startsWith('http') ? l.facebook : `https://www.facebook.com/${l.facebook}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 hover:underline"><ExternalLink className="h-3 w-3" />Facebook</a>}
                   {l.maps_url && <a href={l.maps_url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 hover:underline"><ExternalLink className="h-3 w-3" />{l.source === 'osm' ? 'OpenStreetMap' : 'Google Maps'}</a>}
                 </td>

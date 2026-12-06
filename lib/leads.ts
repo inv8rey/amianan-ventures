@@ -5,7 +5,7 @@
  * - OpenStreetMap (free, no key): Nominatim finds the area, Overpass lists named businesses in it.
  * - Google Maps through Apify (needs APIFY_TOKEN): better coverage, about US$0.005 per place.
  *
- * Only business details are kept (name, category, public phone, address, map link). No personal
+ * Only business details are kept (name, category, public phone and email, address, map link). No personal
  * profiles, reviewers, or emails of people.
  */
 
@@ -19,6 +19,7 @@ export type LeadInput = {
   address: string | null
   area: string
   phone: string | null
+  email: string | null
   facebook: string | null
   website: string | null
   has_website: boolean
@@ -82,10 +83,11 @@ async function overpass(query: string): Promise<OsmElement[]> {
 const CHAIN = /\b(jollibee|mcdonald'?s|chowking|greenwich|mang inasal|kfc|7-?eleven|ministop|family ?mart|alfamart|uncle john'?s|mercury drug|watsons|the generics pharmacy|starbucks|bdo|bpi|metrobank|landbank|pnb|security bank|cebuana|m ?lhuillier|palawan express|shell|petron|caltex|seaoil|phoenix|sm |robinsons|puregold|savemore|national book store|pizza hut|shakey'?s|army navy|bonchon|potato corner|dunkin|red ribbon|goldilocks|max'?s|yellow cab|angel'?s burger|minute burger|siomai house)\b/i
 
 /** 0 to 100: higher means a better prospect for a first website or digital tool. */
-export function scoreLead(l: Pick<LeadInput, 'has_website' | 'phone' | 'facebook' | 'address' | 'rating' | 'reviews_count'>): number {
+export function scoreLead(l: Pick<LeadInput, 'has_website' | 'phone' | 'email' | 'facebook' | 'address' | 'rating' | 'reviews_count'>): number {
   if (l.has_website) return 5
   let s = 30
   if (l.phone) s += 20
+  if (l.email) s += 15
   if (l.facebook) s += 10 // active online, but only on social media
   if (l.address) s += 5
   const reviews = l.reviews_count ?? 0
@@ -101,6 +103,12 @@ const clean = (v: unknown, max = 300): string | null => {
   if (typeof v !== 'string') return null
   const s = v.trim()
   return s ? s.slice(0, max) : null
+}
+
+// A business email, kept only when it looks like one
+const cleanEmail = (v: unknown): string | null => {
+  const s = clean(v, 254)?.split(/[;,\s]+/)[0]?.replace(/^mailto:/i, '').toLowerCase()
+  return s && /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/.test(s) ? s : null
 }
 
 const humanize = (v: string | undefined) => (v ? v.replace(/_/g, ' ').replace(/^./, c => c.toUpperCase()) : null)
@@ -140,6 +148,7 @@ export async function searchOpenStreetMap(areaQuery: string, groups: LeadGroup[]
     if (!name || t.brand || t['brand:wikidata'] || CHAIN.test(` ${name} `)) continue
     const website = clean(t.website || t['contact:website'] || t.url)
     const facebook = clean(t['contact:facebook'] || t.facebook)
+    const email = cleanEmail(t.email || t['contact:email'])
     const phone = clean(t.phone || t['contact:phone'] || t['contact:mobile'] || t.mobile, 80)
     const street = [t['addr:housenumber'], t['addr:street']].filter(Boolean).join(' ')
     const address = clean([street, t['addr:suburb'] || t['addr:village'], t['addr:city']].filter(Boolean).join(', '))
@@ -153,6 +162,7 @@ export async function searchOpenStreetMap(areaQuery: string, groups: LeadGroup[]
       address,
       area: area.label,
       phone,
+      email,
       facebook,
       website,
       has_website: Boolean(website),
@@ -234,6 +244,7 @@ export async function searchGoogleMaps(searchTerm: string, location: string, max
       address: clean(p.address),
       area: location,
       phone: clean(p.phone, 80),
+      email: null, // Google Maps listings do not show an email
       facebook: website && /facebook\.com/i.test(website) ? website : null,
       website: website && !/facebook\.com|instagram\.com/i.test(website) ? website : null,
       has_website: Boolean(website && !/facebook\.com|instagram\.com/i.test(website)),

@@ -1,6 +1,6 @@
 import { LEAD_STATUSES, type LeadStatus } from '@/lib/leads'
 
-export type LeadFilters = { status?: LeadStatus; area?: string; source?: 'osm' | 'google_maps'; phone?: boolean; q?: string }
+export type LeadFilters = { status?: LeadStatus; area?: string; source?: 'osm' | 'google_maps'; phone?: boolean; email?: boolean; q?: string }
 
 /** Read the Leads page filters from URL search params. */
 export function parseLeadFilters(sp: Record<string, string | string[] | undefined>): LeadFilters {
@@ -12,6 +12,7 @@ export function parseLeadFilters(sp: Record<string, string | string[] | undefine
     area: one('area')?.trim().slice(0, 120) || undefined,
     source: source === 'osm' || source === 'google_maps' ? source : undefined,
     phone: one('phone') === '1',
+    email: one('email') === '1',
     q: one('q')?.trim().replace(/[%,()*\\]/g, ' ').slice(0, 80) || undefined,
   }
 }
@@ -24,6 +25,7 @@ export function applyLeadFilters<T extends { eq: any; ilike: any; not: any; neq:
   if (f.area) q = q.eq('area', f.area)
   if (f.source) q = q.eq('source', f.source)
   if (f.phone) q = q.not('phone', 'is', null)
+  if (f.email) q = q.not('email', 'is', null)
   if (f.q) q = q.ilike('name', `%${f.q}%`)
   return q
 }
